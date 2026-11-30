@@ -10,7 +10,10 @@ const STORAGE = {
   schedule: 'campusstreak.schedule',
   days: 'campusstreak.days',
   homework: 'campusstreak.homework',
-  achievements: 'campusstreak.achievements'
+  achievements: 'campusstreak.achievements',
+  appVisits: 'campusstreak.appVisits',
+  visitedScreens: 'campusstreak.visitedScreens',
+  exportCount: 'campusstreak.exportCount'
 };
 
 const AVATARS = ['🎓', '🦊', '🐼', '🚀', '🌙', '🐸', '🔥', '🧠', '🦉', '🍀'];
@@ -233,6 +236,54 @@ const ACHIEVEMENTS = [
     icon: '⚖️',
     name: 'Баланс в порядке',
     condition: 'Посетить 10 пар и выполнить 3 домашних задания.'
+  },
+  {
+    id: 'diary-opened',
+    icon: '📖',
+    name: 'Спасибо, что открыл дневник',
+    condition: 'Открыть CampusStreak хотя бы один раз.'
+  },
+  {
+    id: 'diary-visits-5',
+    icon: '👀',
+    name: 'Ты опять?',
+    condition: 'Открыть CampusStreak 5 раз.'
+  },
+  {
+    id: 'diary-visits-20',
+    icon: '🏠',
+    name: 'Уже как дома',
+    condition: 'Заглянуть в CampusStreak 20 раз.'
+  },
+  {
+    id: 'schedule-peek',
+    icon: '🗓️',
+    name: 'Я только посмотреть расписание',
+    condition: 'Открыть раздел «Расписание».'
+  },
+  {
+    id: 'stats-curiosity',
+    icon: '🧐',
+    name: 'А что там в статистике?',
+    condition: 'Заглянуть в раздел «Статистика».'
+  },
+  {
+    id: 'achievement-tourist',
+    icon: '🏅',
+    name: 'Пришёл за ачивками',
+    condition: 'Открыть раздел «Достижения».'
+  },
+  {
+    id: 'all-tabs-tour',
+    icon: '🧭',
+    name: 'Обошёл весь дневник',
+    condition: 'Заглянуть во все 6 основных разделов приложения.'
+  },
+  {
+    id: 'backup-plan',
+    icon: '🧯',
+    name: 'На всякий пожарный',
+    condition: 'Скачать резервную копию JSON.'
   }
 ];
 
@@ -252,6 +303,9 @@ let schedule = [];
 let days = {};
 let homework = [];
 let achievements = [];
+let appVisits = 0;
+let visitedScreens = [];
+let exportCount = 0;
 
 let activeScreen = 'today';
 let homeworkFilter = 'all';
@@ -480,12 +534,31 @@ function saveAchievements() {
   writeStorage(STORAGE.achievements, achievements);
 }
 
+function saveEngagementStats() {
+  writeStorage(STORAGE.appVisits, appVisits);
+  writeStorage(STORAGE.visitedScreens, visitedScreens);
+  writeStorage(STORAGE.exportCount, exportCount);
+}
+
+function normalizeVisitedScreens(raw) {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(new Set(raw.filter((screen) => typeof screen === 'string' && SCREEN_META[screen])));
+}
+
+function recordScreenVisit(screen, announce = true) {
+  if (!SCREEN_META[screen] || visitedScreens.includes(screen)) return;
+  visitedScreens.push(screen);
+  saveEngagementStats();
+  if (announce) evaluateAchievements(true);
+}
+
 function saveAll() {
   saveProfile();
   saveSchedule();
   saveDays();
   saveHomework();
   saveAchievements();
+  saveEngagementStats();
 }
 
 /* ---------- нормализация данных ---------- */
@@ -637,6 +710,11 @@ function loadState() {
   days = normalizeDays(readStorage(STORAGE.days, {}));
   homework = normalizeHomework(readStorage(STORAGE.homework, []));
   achievements = normalizeAchievements(readStorage(STORAGE.achievements, []));
+  const storedVisits = readStorage(STORAGE.appVisits, 0);
+  appVisits = Number.isSafeInteger(storedVisits) && storedVisits >= 0 ? storedVisits : 0;
+  visitedScreens = normalizeVisitedScreens(readStorage(STORAGE.visitedScreens, []));
+  const storedExports = readStorage(STORAGE.exportCount, 0);
+  exportCount = Number.isSafeInteger(storedExports) && storedExports >= 0 ? storedExports : 0;
   lastKnownDay = todayKey();
 }
 
@@ -886,7 +964,11 @@ function getAchievementContext() {
     weekAttendanceDays,
     uniqueSubjectCount: uniqueSubjects.size,
     earlyBirdCount,
-    hasPerfectDay
+    hasPerfectDay,
+    appVisits,
+    exportCount,
+    visitedScreens: new Set(visitedScreens),
+    allScreensVisited: Object.keys(SCREEN_META).every((screen) => visitedScreens.includes(screen))
   };
 }
 
@@ -952,6 +1034,22 @@ function achievementIsMet(id, context) {
       return context.hasPerfectDay;
     case 'study-balance':
       return context.attendedCount >= 10 && context.doneCount >= 3;
+    case 'diary-opened':
+      return context.appVisits >= 1;
+    case 'diary-visits-5':
+      return context.appVisits >= 5;
+    case 'diary-visits-20':
+      return context.appVisits >= 20;
+    case 'schedule-peek':
+      return context.visitedScreens.has('schedule');
+    case 'stats-curiosity':
+      return context.visitedScreens.has('stats');
+    case 'achievement-tourist':
+      return context.visitedScreens.has('achievements');
+    case 'all-tabs-tour':
+      return context.allScreensVisited;
+    case 'backup-plan':
+      return context.exportCount >= 1;
     default:
       return false;
   }
@@ -1047,6 +1145,7 @@ function renderChrome() {
 
 function switchScreen(screen, options = {}) {
   if (!SCREEN_META[screen]) return;
+  recordScreenVisit(screen);
   activeScreen = screen;
 
   $$('[data-screen-panel]').forEach((panel) => {
@@ -2241,6 +2340,10 @@ function handleAvatarPick(avatar) {
 /* ---------- экспорт / импорт / сброс ---------- */
 
 function exportData() {
+  exportCount += 1;
+  saveEngagementStats();
+  evaluateAchievements(true);
+
   const payload = {
     app: 'CampusStreak',
     version: 1,
@@ -2249,7 +2352,10 @@ function exportData() {
     schedule,
     days,
     homework,
-    achievements
+    achievements,
+    appVisits,
+    visitedScreens,
+    exportCount
   };
 
   try {
@@ -2300,7 +2406,10 @@ function parseImportPayload(raw) {
     schedule: normalizeSchedule(raw.schedule),
     days: normalizeDays(raw.days),
     homework: normalizeHomework(raw.homework),
-    achievements: normalizeAchievements(raw.achievements)
+    achievements: normalizeAchievements(raw.achievements),
+    appVisits: Number.isSafeInteger(raw.appVisits) && raw.appVisits >= 0 ? raw.appVisits : appVisits,
+    visitedScreens: Array.isArray(raw.visitedScreens) ? normalizeVisitedScreens(raw.visitedScreens) : [...visitedScreens],
+    exportCount: Number.isSafeInteger(raw.exportCount) && raw.exportCount >= 0 ? raw.exportCount : exportCount
   };
 
   if (
@@ -2346,6 +2455,9 @@ async function handleImportFile(event) {
     days = parsed.days;
     homework = parsed.homework;
     achievements = parsed.achievements;
+    appVisits = parsed.appVisits;
+    visitedScreens = parsed.visitedScreens;
+    exportCount = parsed.exportCount;
     homeworkFilter = 'all';
     expandedNotes.clear();
 
@@ -2392,6 +2504,9 @@ function resetAllData() {
   days = {};
   homework = [];
   achievements = [];
+  appVisits = 0;
+  visitedScreens = [];
+  exportCount = 0;
   homeworkFilter = 'all';
   expandedNotes.clear();
   lastKnownDay = todayKey();
@@ -2600,6 +2715,9 @@ function startDayWatcher() {
 
 function init() {
   loadState();
+  appVisits += 1;
+  recordScreenVisit('today', false);
+  saveEngagementStats();
   bindEvents();
   syncTodaySessions();
   evaluateAchievements(false);
