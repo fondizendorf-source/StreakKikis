@@ -572,43 +572,71 @@
     if (!pendingCollegeImport || !pendingCollegeImport.items.length) return;
     const parsed = pendingCollegeImport;
     const confirmed = window.confirm(
-      'Сохранить ' + parsed.items.length + ' пар первой подгруппы на ' + parsed.dates.length + ' дней?\n\n' +
-      'Отметки посещаемости и заметки для совпадающих номеров пар сохранятся. Профиль, домашние задания и достижения не изменятся.'
+      'Обновить будущие занятия первой подгруппы? Найдено ' + parsed.items.length +
+      ' пар на ' + parsed.dates.length + ' дней.\n\n' +
+      'Прошедшие даты не изменятся. Отмеченные занятия за сегодня сохранятся вместе с заметками. ' +
+      'Профиль, домашние задания и достижения не изменятся.'
     );
     if (!confirmed) return;
 
+    const today = todayKey();
+    let updatedDays = 0;
+    let skippedPastDays = 0;
+
     parsed.dates.forEach((date) => {
+      // История за вчера и более ранние даты полностью защищена от перезаписи.
+      if (date < today) {
+        skippedPastDays += 1;
+        return;
+      }
+
       const existing = Array.isArray(days[date]) ? days[date] : [];
-      const previous = new Map(
-        existing.filter((entry) => entry.collegeScheduleId)
-          .map((entry) => [Number(entry.lessonNumber), entry])
+      const importedBefore = existing.filter((entry) => entry.collegeScheduleId);
+      const oldByNumber = new Map(
+        importedBefore.map((entry) => [Number(entry.lessonNumber), entry])
       );
       const otherEntries = existing.filter((entry) => !entry.collegeScheduleId);
 
-      const imported = parsed.items.filter((item) => item.date === date).map((item) => {
-        const old = previous.get(item.lessonNumber);
-        return {
-          id: old ? old.id : 'college_' + date.replace(/-/g, '') + '_' + item.lessonNumber,
-          scheduleId: null,
-          collegeScheduleId: date + '_' + item.lessonNumber + '_1',
-          lessonNumber: item.lessonNumber,
-          title: item.subject,
-          time: item.time || '',
-          room: item.room || '',
-          teacher: item.teacher || '',
-          group: item.group || '',
-          subgroup: 1,
-          journalUrl: item.journalUrl || '',
-          attended: old ? old.attended : null,
-          markedAt: old ? old.markedAt : null,
-          note: old ? old.note : '',
-          custom: false
-        };
-      });
+      // Отмеченные пары текущего дня считаются историей и остаются без изменений.
+      const protectedToday = date === today
+        ? importedBefore.filter((entry) => entry.attended !== null)
+        : [];
 
-      const next = otherEntries.concat(imported).sort(compareLessons);
+      const incoming = parsed.items
+        .filter((item) => item.date === date)
+        .map((item) => {
+          const previous = oldByNumber.get(item.lessonNumber);
+          if (date === today && previous && previous.attended !== null) {
+            return previous;
+          }
+
+          return {
+            id: previous ? previous.id : 'college_' + date.replace(/-/g, '') + '_' + item.lessonNumber,
+            scheduleId: null,
+            collegeScheduleId: date + '_' + item.lessonNumber + '_1',
+            lessonNumber: item.lessonNumber,
+            title: item.subject,
+            time: item.time || '',
+            room: item.room || '',
+            teacher: item.teacher || '',
+            group: item.group || '',
+            subgroup: 1,
+            journalUrl: item.journalUrl || '',
+            attended: previous ? previous.attended : null,
+            markedAt: previous ? previous.markedAt : null,
+            note: previous ? previous.note : '',
+            custom: false
+          };
+        });
+
+      const merged = otherEntries.concat(protectedToday, incoming);
+      const unique = Array.from(new Map(merged.map((entry) => [entry.id, entry])).values());
+      const next = unique.sort(compareLessons);
+
       if (next.length) days[date] = next;
       else delete days[date];
+
+      updatedDays += 1;
     });
 
     saveDays();
@@ -616,83 +644,13 @@
     const button = get('[data-apply-college-schedule]');
     if (button) button.disabled = true;
     if (typeof renderAll === 'function') renderAll();
-    setMessage('Готово: расписание первой подгруппы сохранено. Остальные данные CampusStreak не изменились.', 'success');
-  }
 
-  function makeBookmarklet() {
-    const appUrl = location.origin + location.pathname + location.search;
-    const source = "(async()=>{try{" +
-      "const html=document.documentElement.outerHTML;" +
-      "if(html.length>2097152)throw new Error('Страница больше 2 МБ.');" +
-      "if(!window.CompressionStream)throw new Error('Браузер не поддерживает сжатие для закладки.');" +
-      "const stream=new Blob([html]).stream().pipeThrough(new CompressionStream('gzip'));" +
-      "const buffer=await new Response(stream).arrayBuffer();" +
-      "const bytes=new Uint8Array(buffer);let binary='';" +
-      "for(let i=0;i<bytes.length;i+=32768){binary+=String.fromCharCode(...bytes.subarray(i,i+32768));}" +
-      "const packed=btoa(binary);" +
-      "location.href=" + JSON.stringify(appUrl) + "+'#college-import-gzip='+encodeURIComponent(packed);" +
-      "}catch(error){alert('CampusStreak: '+(error&&error.message?error.message:'Не удалось обработать страницу.'));}})()";
-    return 'javascript:' + source;
-  }
-
-  async function copyBookmarklet() {
-    const output = get('#collegeBookmarkletOutput');
-    const code = makeBookmarklet();
-    if (output) {
-      output.value = code;
-      output.hidden = false;
-    }
-
-    try {
-      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
-        throw new Error('clipboard unavailable');
-      }
-      await navigator.clipboard.writeText(code);
-      setMessage('Код закладки скопирован. Создай закладку в браузере и вставь код в её поле «Адрес». Затем открой страницу колледжа и нажми эту закладку.', 'success');
-    } catch (error) {
-      if (output) {
-        output.focus();
-        output.select();
-      }
-      setMessage('Не получилось скопировать автоматически. Код показан ниже: выдели его и скопируй вручную.', 'error');
-    }
-  }
-
-  async function importBookmarkletPayload() {
-    const params = new URLSearchParams(location.hash.replace(/^#/, ''));
-    const packed = params.get('college-import-gzip');
-    if (!packed) return;
-
-    try {
-      if (!window.DecompressionStream) {
-        throw new Error('Браузер не поддерживает распаковку данных из закладки.');
-      }
-      const binary = atob(packed);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-      const html = await new Response(stream).text();
-      if (html.length > 2 * 1024 * 1024) throw new Error('Переданная страница больше 2 МБ.');
-
-      const parsed = parseSource(html);
-      setPending(parsed);
-      renderPreview(parsed);
-      setMessage(
-        'Страница колледжа обработана. Найдено ' + parsed.items.length +
-        ' пар первой подгруппы. Проверь даты и предметы, затем нажми «Сохранить расписание».',
-        'success'
-      );
-    } catch (error) {
-      setPending(null);
-      setMessage(
-        (error && error.message ? error.message : 'Не удалось обработать страницу колледжа.') +
-        ' Можно вставить скопированную таблицу в поле ниже.',
-        'error'
-      );
-    } finally {
-      history.replaceState(null, '', location.pathname + location.search);
-    }
+    setMessage(
+      'Обновление завершено. Обработано дней: ' + updatedDays +
+      '. Прошедшие даты пропущены: ' + skippedPastDays +
+      '. Отметки и заметки сохранены.',
+      'success'
+    );
   }
 
   const baseRenderSchedule = renderSchedule;
