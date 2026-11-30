@@ -284,6 +284,24 @@ const ACHIEVEMENTS = [
     icon: '🧯',
     name: 'На всякий пожарный',
     condition: 'Скачать резервную копию JSON.'
+  },
+  {
+    id: 'first-miss',
+    icon: '🫂',
+    name: 'Ты не робот',
+    condition: 'Отметить первый пропуск. Такое бывает — не нужно себя за это ругать.'
+  },
+  {
+    id: 'missed-3',
+    icon: '🧩',
+    name: 'План слегка поменялся',
+    condition: 'Отметить 3 пропуска. У этого маршрута всё ещё есть продолжение.'
+  },
+  {
+    id: 'comeback-3',
+    icon: '🎮',
+    name: 'Возвращение в игру',
+    condition: 'После пропуска посетить 3 пары подряд. Вот это камбэк!'
   }
 ];
 
@@ -888,6 +906,22 @@ function currentAttendanceRun(markedSessions) {
   return run;
 }
 
+function attendanceRecoveryRun(markedSessions) {
+  let sawMiss = false;
+  let run = 0;
+
+  markedSessions.forEach((entry) => {
+    if (entry.attended === false) {
+      sawMiss = true;
+      run = 0;
+    } else if (entry.attended === true && sawMiss) {
+      run += 1;
+    }
+  });
+
+  return run;
+}
+
 function attendedAfterMiss(markedSessions) {
   const ordered = [...markedSessions].sort((a, b) => {
     const aTime = a.markedAt ? Date.parse(a.markedAt) : 0;
@@ -953,6 +987,8 @@ function getAchievementContext() {
     hasAnyMark: markedSessions.length > 0,
     streak: calculateStreak(),
     currentRun: currentAttendanceRun(markedSessions),
+    missedCount: markedSessions.filter((entry) => entry.attended === false).length,
+    recoveryRun: attendanceRecoveryRun(markedSessions),
     weekSubjects,
     returnedAfterMiss: attendedAfterMiss(markedSessions),
     doneCount: hw.done,
@@ -994,6 +1030,12 @@ function achievementIsMet(id, context) {
       return context.weekSubjects.size >= 5;
     case 'comeback':
       return context.returnedAfterMiss;
+    case 'first-miss':
+      return context.missedCount >= 1;
+    case 'missed-3':
+      return context.missedCount >= 3;
+    case 'comeback-3':
+      return context.recoveryRun >= 3;
     case 'homework-first':
       return context.doneCount >= 1;
     case 'deadline-killer':
