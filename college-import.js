@@ -226,6 +226,175 @@
     return null;
   }
 
+  function cleanMarkdownText(value) {
+    return String(value || '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/&nbsp;|&#xA0;|&#160;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#0?39;|&apos;/gi, "'")
+      .replace(/\*\*/g, '')
+      .replace(/__/g, '')
+      .replace(/^\s+|\s+$/g, '');
+  }
+
+  function parseMarkdownCell(value) {
+    const raw = String(value || '');
+    const links = [];
+    const linkPattern = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)(?:\s+"([^"]*)")?\)/g;
+    let match;
+
+    while ((match = linkPattern.exec(raw))) {
+      links.push({
+        text: cleanMarkdownText(match[1]),
+        href: match[2],
+        title: match[3] || ''
+      });
+    }
+
+    const journal = links.find((link) => /журнал занятий/i.test(link.title));
+    const roomLink = links.find((link) => /расписание аудитории/i.test(link.title));
+    const teacherLink = links.find((link) => /расписание преподавателя/i.test(link.title));
+    const subjectLink = journal || links.find((link) => link !== roomLink && link !== teacherLink);
+
+    let fallback = cleanMarkdownText(raw.replace(linkPattern, ' '));
+    fallback = fallback.replace(/\s+/g, ' ').trim();
+
+    return {
+      subject: cleanText(subjectLink ? subjectLink.text : fallback, 100),
+      room: cleanText(roomLink ? roomLink.text : '', 24),
+      teacher: cleanText(teacherLink ? teacherLink.text : '', 100),
+      journalUrl: journal ? journal.href : ''
+    };
+  }
+
+  function splitMarkdownRow(line) {
+    let value = String(line || '').trim();
+    if (!value.startsWith('|')) return null;
+    if (value.endsWith('|')) value = value.slice(0, -1);
+    value = value.slice(1);
+    return value.split('|').map((cell) => cell.trim());
+  }
+
+  function isMarkdownSeparator(cells) {
+    return cells.length > 0 && cells.every((cell) =>
+      /^:?-{3,}:?$/.test(cell.replace(/\s/g, ''))
+    );
+  }
+
+  function parseMarkdownSchedule(source) {
+    const lines = String(source || '').replace(/\r/g, '').split('\n');
+    const rows = [];
+
+    lines.forEach((line) => {
+      const cells = splitMarkdownRow(line);
+      if (!cells || isMarkdownSeparator(cells)) return;
+      rows.push(cells);
+    });
+    if (!rows.length) return null;
+
+    const year = guessYear(source);
+    const items = [];
+    const dates = new Set();
+    const firstDayRows = [];
+    let activeDate = '';
+
+    rows.forEach((cells) => {
+      const first = cells[0] || '';
+      const second = cells[1] || '';
+      const third = cells[2] || '';
+      const foundDate = dateFromText(first, year);
+
+      if (foundDate) {
+        activeDate = foundDate;
+        dates.add(activeDate);
+
+        // В строке с датой первый номер пары находится во второй ячейке,
+        // а первая подгруппа — в третьей. Четвёртая колонка (подгруппа 2)
+        // намеренно не используется.
+        const pairNumber = lessonNumberFromText(second);
+        if (pairNumber) {
+          const details = parseMarkdownCell(third);
+          if (details.subject) {
+            items.push({
+              date: activeDate,
+              lessonNumber: pairNumber,
+              time: '',
+              subject: details.subject,
+              room: details.room,
+              teacher: details.teacher,
+              journalUrl: details.journalUrl,
+              group: '',
+              subgroup: 1
+            });
+          }
+        }
+        return;
+      }
+
+      // Строки продолжения дня: номер пары в первой ячейке,
+      // первая подгруппа — во второй; третья ячейка относится ко второй подгруппе.
+      const pairNumber = lessonNumberFromText(first);
+      if (pairNumber && /^\s*\**\d{1,2}\**\s*$/.test(first) && activeDate) {
+        const details = parseMarkdownCell(second);
+        if (details.subject) {
+          items.push({
+            date: activeDate,
+            lessonNumber: pairNumber,
+            time: '',
+            subject: details.subject,
+            room: details.room,
+            teacher: details.teacher,
+            journalUrl: details.journalUrl,
+            group: '',
+            subgroup: 1
+          });
+        }
+        return;
+      }
+
+      // В некоторых копиях Markdown первая строка понедельника теряет
+      // пустые ячейки с датой и номером пары. Запомним её как пару №1,
+      // а дату выведем позже из первой явной даты (например, вторник 01.12).
+      if (!activeDate && first && /\]\(https?:\/\//i.test(first)) {
+        const details = parseMarkdownCell(first);
+        if (details.subject) {
+          firstDayRows.push({
+            lessonNumber: 1,
+            subject: details.subject,
+            room: details.room,
+            teacher: details.teacher,
+            journalUrl: details.journalUrl
+          });
+        }
+      }
+    });
+
+    if (firstDayRows.length && dates.size) {
+      const firstDate = Array.from(dates).sort()[0];
+      const mondayCandidate = addDays(parseDateKey(firstDate), -1);
+      const inferredDate = dateKey(mondayCandidate);
+
+      firstDayRows.forEach((entry) => {
+        items.push({
+          date: inferredDate,
+          lessonNumber: entry.lessonNumber,
+          time: '',
+          subject: entry.subject,
+          room: entry.room,
+          teacher: entry.teacher,
+          journalUrl: entry.journalUrl,
+          group: '',
+          subgroup: 1
+        });
+      });
+      dates.add(inferredDate);
+    }
+
+    if (!items.length) return null;
+    return { items: items, dates: Array.from(dates).sort() };
+  }
+
   function parsePlainSchedule(source) {
     const lines = String(source || '').replace(/\r/g, '').split('\n').map((line) => line.trim()).filter(Boolean);
     const splitCells = (line) => line.split('\t').map((cell) => cell.trim().replace(/^\|+|\|+$/g, '').trim());
@@ -290,6 +459,7 @@
       const doc = new DOMParser().parseFromString(value, 'text/html');
       parsed = findHtmlSchedule(doc);
     }
+    if (!parsed) parsed = parseMarkdownSchedule(value);
     if (!parsed) parsed = parsePlainSchedule(value);
 
     if (!parsed || !parsed.items.length) {
