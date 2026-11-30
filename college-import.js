@@ -266,9 +266,11 @@
 
       for (let r = firstDataRow; r < matrix.length; r += 1) {
         const row = matrix[r] || [];
-        const dateText = cellText(row[dayColumn]) ||
-          row.slice(0, pairColumn).map(cellText).find((value) => dateFromText(value, year)) || '';
-        const foundDate = dateFromText(dateText, year);
+        const foundDate = dateFromText(cellText(row[dayColumn]), year) ||
+          row.slice(0, pairColumn)
+            .map(cellText)
+            .map((value) => dateFromText(value, year))
+            .find(Boolean) || '';
         if (foundDate) activeDate = foundDate;
         if (!activeDate) continue;
 
@@ -622,7 +624,7 @@
       "Array.from(doc.querySelectorAll('iframe,frame')).forEach(frame=>{try{if(frame.contentDocument)collect(frame.contentDocument,depth+1);}catch(_){}});};" +
       "collect(document,0);" +
       "if(!parts.length)throw new Error('Не удалось прочитать содержимое страницы колледжа.');" +
-      "const html='<!doctype html><html><body>'+parts.join('\\\\n')+'</body></html>';" +
+      "const html='<!doctype html><html><body>'+parts.join('\\n')+'</body></html>';" +
       "if(html.length>2097152)throw new Error('Страница больше 2 МБ.');" +
       "if(!window.CompressionStream)throw new Error('Браузер не поддерживает сжатие для закладки.');" +
       "const stream=new Blob([html]).stream().pipeThrough(new CompressionStream('gzip'));" +
