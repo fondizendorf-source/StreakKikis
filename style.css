@@ -3795,16 +3795,6 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   font-size: 10px;
   line-height: 1.5;
 }
-.college-subgroup-badge {
-  flex: 0 0 auto;
-  padding: 7px 10px;
-  border: 1px solid rgba(205, 244, 107, 0.2);
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 9px;
-  font-weight: 700;
-}
 .college-import-panel .field {
   display: flex;
   flex-direction: column;
