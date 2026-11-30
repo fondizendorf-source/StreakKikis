@@ -475,7 +475,6 @@ function normalizeDays(raw) {
           lessonNumber: Number.isInteger(lessonNumber) && lessonNumber > 0 ? lessonNumber : null,
           teacher: cleanText(entry.teacher, 100),
           group: cleanText(entry.group, 40),
-          subgroup: entry.subgroup === 1 ? 1 : null,
           journalUrl: typeof entry.journalUrl === 'string' && /^https?:\/\//i.test(entry.journalUrl)
             ? entry.journalUrl.slice(0, 500)
             : '',
