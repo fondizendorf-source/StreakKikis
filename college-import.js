@@ -403,7 +403,11 @@
     }
 
     if (!items.length) return null;
-    return { items: items, dates: Array.from(dates).sort() };
+    return {
+      items: items,
+      dates: Array.from(dates).sort(),
+      inferredDates: firstDayRows.length ? [dateKey(addDays(parseDateKey(Array.from(dates).sort()[0]), -1))] : []
+    };
   }
 
   function parsePlainSchedule(source) {
@@ -496,9 +500,17 @@
         '</span></div>';
     }).join('');
 
+    const inferredNote = Array.isArray(parsed.inferredDates) && parsed.inferredDates.length
+      ? '<div class="college-preview-note">Дата первого дня восстановлена автоматически: ' +
+        parsed.inferredDates.map((key) => {
+          const inferred = parseDateKey(key);
+          return String(inferred.getDate()).padStart(2, '0') + '.' +
+            String(inferred.getMonth() + 1).padStart(2, '0') + '.' + inferred.getFullYear();
+        }).join(', ') + '</div>'
+      : '';
     preview.innerHTML =
       '<div class="college-preview-head">Найдено: ' + parsed.items.length + ' пар · ' +
-      parsed.dates.length + ' дней · подгруппа 1</div>' + rows;
+      parsed.dates.length + ' дней · подгруппа 1</div>' + inferredNote + rows;
     preview.hidden = false;
   }
 
