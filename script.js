@@ -318,6 +318,13 @@ function lessonTimeToMinutes(value) {
 }
 
 function compareLessons(a, b) {
+  if (a.collegeScheduleId && b.collegeScheduleId) {
+    return (
+      Number(a.lessonNumber || 0) - Number(b.lessonNumber || 0) ||
+      String(a.title || a.subject || '').localeCompare(String(b.title || b.subject || ''), 'ru')
+    );
+  }
+
   return (
     lessonTimeToMinutes(a.time) - lessonTimeToMinutes(b.time) ||
     String(a.title || a.subject || '').localeCompare(String(b.title || b.subject || ''), 'ru')
