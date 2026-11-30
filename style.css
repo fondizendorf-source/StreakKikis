@@ -4160,3 +4160,56 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     width: 100%;
   }
 }
+
+
+/* ---------- сворачиваемая инструкция импорта ---------- */
+.college-import-guide {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.018);
+}
+.college-import-guide > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 11px 14px;
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 680;
+  cursor: pointer;
+  list-style: none;
+}
+.college-import-guide > summary::-webkit-details-marker {
+  display: none;
+}
+.college-import-guide > summary::before {
+  content: "+";
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  color: var(--accent);
+  font-size: 16px;
+  line-height: 1;
+}
+.college-import-guide[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+.college-import-guide[open] > summary::before {
+  content: "−";
+}
+.college-import-guide-body {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+}
+.college-import-guide-body .college-import-intro {
+  margin: 0;
+}
+.college-import-guide-body .college-import-steps {
+  margin: 0;
+}
