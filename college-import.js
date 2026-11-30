@@ -590,6 +590,82 @@
     }
   }
 
+  function makeBookmarklet() {
+    const appUrl = location.origin + location.pathname + location.search;
+    const source = "(async()=>{try{" +
+      "const html=document.documentElement.outerHTML;" +
+      "if(html.length>2097152)throw new Error('Страница больше 2 МБ.');" +
+      "if(!window.CompressionStream)throw new Error('Браузер не поддерживает сжатие для закладки.');" +
+      "const stream=new Blob([html]).stream().pipeThrough(new CompressionStream('gzip'));" +
+      "const buffer=await new Response(stream).arrayBuffer();" +
+      "const bytes=new Uint8Array(buffer);let binary='';" +
+      "for(let i=0;i<bytes.length;i+=8192){binary+=String.fromCharCode(...bytes.subarray(i,i+8192));}" +
+      "const packed=btoa(binary);" +
+      "location.href=" + JSON.stringify(appUrl) + "+'#college-import-gzip='+encodeURIComponent(packed);" +
+      "}catch(error){alert('CampusStreak: '+(error&&error.message?error.message:'Не удалось обработать страницу.'));}})()";
+    return 'javascript:' + source;
+  }
+
+  async function copyBookmarklet() {
+    const output = get('#collegeBookmarkletOutput');
+    const code = makeBookmarklet();
+    if (output) {
+      output.value = code;
+      output.hidden = false;
+    }
+
+    try {
+      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+        throw new Error('clipboard unavailable');
+      }
+      await navigator.clipboard.writeText(code);
+      setMessage('Код закладки скопирован. Создай закладку в браузере и вставь код в её поле «Адрес». Затем открой страницу колледжа и нажми эту закладку.', 'success');
+    } catch (error) {
+      if (output) {
+        output.focus();
+        output.select();
+      }
+      setMessage('Не получилось скопировать автоматически. Код показан ниже: выдели его и скопируй вручную.', 'error');
+    }
+  }
+
+  async function importBookmarkletPayload() {
+    const params = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const packed = params.get('college-import-gzip');
+    if (!packed) return;
+
+    try {
+      if (!window.DecompressionStream) {
+        throw new Error('Браузер не поддерживает распаковку данных из закладки.');
+      }
+      const binary = atob(packed);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const html = await new Response(stream).text();
+      if (html.length > 2 * 1024 * 1024) throw new Error('Переданная страница больше 2 МБ.');
+
+      const parsed = parseSource(html);
+      setPending(parsed);
+      renderPreview(parsed);
+      setMessage(
+        'Страница колледжа обработана. Найдено ' + parsed.items.length +
+        ' пар первой подгруппы. Проверь даты и предметы, затем нажми «Сохранить расписание».',
+        'success'
+      );
+    } catch (error) {
+      setPending(null);
+      setMessage(
+        (error && error.message ? error.message : 'Не удалось обработать страницу колледжа.') +
+        ' Можно вставить скопированную таблицу в поле ниже.',
+        'error'
+      );
+    } finally {
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+  }
+
   function applySchedule() {
     if (!pendingCollegeImport || !pendingCollegeImport.items.length) return;
     const parsed = pendingCollegeImport;
