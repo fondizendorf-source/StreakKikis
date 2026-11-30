@@ -3967,3 +3967,26 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     padding: 9px;
   }
 }
+
+
+.college-bookmarklet-help {
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-2);
+}
+.college-bookmarklet-help strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--text-soft);
+  font-size: 10px;
+}
+.college-bookmarklet-help p {
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.55;
+}
+.college-bookmarklet-code textarea {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
