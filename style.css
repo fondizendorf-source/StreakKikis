@@ -3764,3 +3764,229 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* ---------- импорт расписания колледжа ---------- */
+.college-import-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 20px 0 22px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: var(--surface);
+}
+.college-import-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.college-import-header h3 {
+  margin: 2px 0 5px;
+  color: var(--text-soft);
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -0.025em;
+}
+.college-import-header p:not(.eyebrow) {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.college-subgroup-badge {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid rgba(205, 244, 107, 0.2);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 700;
+}
+.college-import-panel .field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.college-import-panel .field > span {
+  color: var(--text-soft);
+  font-size: 10px;
+  font-weight: 650;
+}
+.college-import-panel .field em {
+  color: var(--muted-2);
+  font-style: normal;
+  font-weight: 400;
+}
+.college-import-panel input,
+.college-import-panel textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  outline: none;
+  background: rgba(0, 0, 0, 0.13);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.college-import-panel input:focus,
+.college-import-panel textarea:focus {
+  border-color: var(--border-strong);
+}
+.college-import-panel textarea {
+  min-height: 116px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10px;
+}
+.college-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.college-import-actions .btn {
+  min-height: 39px;
+  font-size: 10px;
+}
+.college-import-actions .btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+.college-import-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted-2);
+  font-size: 9px;
+  text-transform: uppercase;
+}
+.college-import-divider::before,
+.college-import-divider::after {
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+  content: "";
+}
+.college-import-message {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+.college-import-message.is-error {
+  color: var(--danger);
+}
+.college-import-message.is-success {
+  color: var(--accent);
+}
+.college-import-preview {
+  max-height: 330px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+.college-preview-head {
+  position: sticky;
+  top: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-soft);
+  font-size: 10px;
+  font-weight: 700;
+}
+.college-preview-note {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.5;
+}
+.college-preview-row {
+  display: grid;
+  grid-template-columns: 78px 36px minmax(0, 1fr);
+  gap: 9px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 10px;
+}
+.college-preview-row:last-child {
+  border-bottom: 0;
+}
+.college-preview-date,
+.college-preview-number {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.college-preview-subject {
+  min-width: 0;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+.college-preview-extra {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.45;
+}
+.college-teacher-line {
+  color: var(--muted);
+}
+.week-item-teacher {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+.week-item-number {
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 650;
+}
+@media (max-width: 560px) {
+  .college-import-panel {
+    padding: 15px;
+  }
+  .college-import-header {
+    flex-direction: column;
+  }
+  .college-import-actions {
+    flex-direction: column;
+  }
+  .college-import-actions .btn {
+    width: 100%;
+  }
+  .college-preview-row {
+    grid-template-columns: 70px 28px minmax(0, 1fr);
+    gap: 6px;
+    padding: 9px;
+  }
+}
+
+
+.college-bookmarklet-help {
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-2);
+}
+.college-bookmarklet-help strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--text-soft);
+  font-size: 10px;
+}
+.college-bookmarklet-help p {
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.55;
+}
+.college-bookmarklet-code textarea {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}

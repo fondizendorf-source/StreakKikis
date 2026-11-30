@@ -318,6 +318,13 @@ function lessonTimeToMinutes(value) {
 }
 
 function compareLessons(a, b) {
+  if (a.collegeScheduleId && b.collegeScheduleId) {
+    return (
+      Number(a.lessonNumber || 0) - Number(b.lessonNumber || 0) ||
+      String(a.title || a.subject || '').localeCompare(String(b.title || b.subject || ''), 'ru')
+    );
+  }
+
   return (
     lessonTimeToMinutes(a.time) - lessonTimeToMinutes(b.time) ||
     String(a.title || a.subject || '').localeCompare(String(b.title || b.subject || ''), 'ru')
@@ -455,11 +462,23 @@ function normalizeDays(raw) {
         const markedAt = attended !== null && isValidIsoDate(entry.markedAt)
           ? new Date(entry.markedAt).toISOString()
           : null;
-        const custom = entry.custom === true || !entry.scheduleId;
+        const collegeScheduleId = typeof entry.collegeScheduleId === 'string'
+          ? entry.collegeScheduleId.slice(0, 140)
+          : '';
+        const custom = entry.custom === true || (!entry.scheduleId && !collegeScheduleId);
+        const lessonNumber = Number(entry.lessonNumber);
 
         return {
           id: normalizeId(entry.id, 'lesson', used),
-          scheduleId: custom ? null : String(entry.scheduleId).slice(0, 120),
+          scheduleId: custom || !entry.scheduleId ? null : String(entry.scheduleId).slice(0, 120),
+          collegeScheduleId: collegeScheduleId || null,
+          lessonNumber: Number.isInteger(lessonNumber) && lessonNumber > 0 ? lessonNumber : null,
+          teacher: cleanText(entry.teacher, 100),
+          group: cleanText(entry.group, 40),
+          subgroup: entry.subgroup === 1 ? 1 : null,
+          journalUrl: typeof entry.journalUrl === 'string' && /^https?:\/\//i.test(entry.journalUrl)
+            ? entry.journalUrl.slice(0, 500)
+            : '',
           title,
           time: cleanTime(entry.time),
           room: cleanText(entry.room, 24),

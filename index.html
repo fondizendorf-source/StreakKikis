@@ -169,6 +169,53 @@
             <span class="summary-chip"><svg class="icon"><use href="#i-calendar"></use></svg><span id="scheduleSummary">0 пар в неделю</span></span>
             <span class="summary-note"><span class="legend-dot"></span>Сегодняшний день подсвечен</span>
           </div>
+                              <div class="college-import-panel">
+            <div class="college-import-header">
+              <div>
+                <p class="eyebrow">Автоматическое расписание</p>
+                <h3>Обновление с сайта колледжа</h3>
+                <p>Без прокси и дополнительных серверов. Работает через закладку в браузере.</p>
+              </div>
+              <span class="college-subgroup-badge">Подгруппа № 1</span>
+            </div>
+
+            <div class="college-bookmarklet-help">
+              <strong>Первичная настройка</strong>
+              <p>Скопируй код закладки, сохрани его в закладках браузера, затем открой страницу расписания и нажми эту закладку. CampusStreak вернётся с найденными парами и покажет предпросмотр.</p>
+            </div>
+
+            <div class="college-import-actions">
+              <button class="btn btn-secondary" type="button" data-copy-college-bookmarklet>
+                Скопировать код закладки
+              </button>
+              <a class="btn btn-ghost" href="http://94.72.18.202:8083/cg95.htm" target="_blank" rel="noopener noreferrer">
+                Открыть расписание колледжа
+              </a>
+            </div>
+
+            <label class="field college-bookmarklet-code">
+              <span>Код закладки <em>появится после нажатия кнопки</em></span>
+              <textarea id="collegeBookmarkletOutput" rows="3" readonly hidden></textarea>
+            </label>
+
+            <div class="college-import-divider"><span>или</span></div>
+
+            <label class="field">
+              <span>Скопированная таблица или HTML-код страницы</span>
+              <textarea id="collegeScheduleInput" rows="6" placeholder="Скопируй таблицу расписания вместе с заголовками и вставь сюда..."></textarea>
+            </label>
+
+            <div class="college-import-actions">
+              <button class="btn btn-secondary" type="button" data-preview-college-schedule>Проверить расписание</button>
+              <button class="btn btn-primary" type="button" data-apply-college-schedule disabled>Сохранить расписание</button>
+            </div>
+
+            <p class="college-import-message" id="collegeImportMessage" aria-live="polite">
+              После запуска закладки здесь появится предварительный просмотр расписания.
+            </p>
+            <div class="college-import-preview" id="collegeImportPreview" hidden></div>
+          </div>
+
           <div class="week-grid" id="weekGrid"></div>
         </section>
 
@@ -563,5 +610,6 @@
   </dialog>
 
   <script src="script.js" defer></script>
+  <script src="college-import.js" defer></script>
 </body>
 </html>
