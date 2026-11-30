@@ -1,0 +1,544 @@
+'use strict';
+
+/*
+ * Импорт расписания колледжа в CampusStreak.
+ * Занятия хранятся в существующем объекте days по точным датам:
+ * поэтому штатный экспорт JSON продолжает включать расписание.
+ */
+
+(() => {
+  const PROXY_STORAGE_KEY = 'campusstreak.collegeScheduleProxy';
+  let pendingCollegeImport = null;
+
+  const get = (selector) => document.querySelector(selector);
+  const all = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+  function setMessage(message, type) {
+    const node = get('#collegeImportMessage');
+    if (!node) return;
+    node.textContent = message;
+    node.classList.toggle('is-error', type === 'error');
+    node.classList.toggle('is-success', type === 'success');
+  }
+
+  function setPending(parsed) {
+    pendingCollegeImport = parsed;
+    const button = get('[data-apply-college-schedule]');
+    if (button) button.disabled = !parsed || !parsed.items.length;
+  }
+
+  function cellText(cell) {
+    if (!cell) return '';
+    const clone = cell.cloneNode(true);
+    all('br', clone).forEach((br) => br.replaceWith('\n'));
+    return String(clone.textContent || '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{2,}/g, '\n')
+      .trim();
+  }
+
+  function guessYear(source) {
+    const match = String(source || '').match(/\b\d{1,2}[./]\d{1,2}[./](20\d{2})\b/);
+    return match ? Number(match[1]) : new Date().getFullYear();
+  }
+
+  function dateFromText(value, fallbackYear) {
+    const match = String(value || '').match(/\b(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?\b/);
+    if (!match) return '';
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    let year = match[3] ? Number(match[3]) : fallbackYear;
+    if (year < 100) year += 2000;
+    if (!match[3]) {
+      const currentMonth = new Date().getMonth() + 1;
+      if (month < currentMonth - 6) year += 1;
+      if (month > currentMonth + 6) year -= 1;
+    }
+    const date = new Date(year, month - 1, day);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return '';
+    return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+  }
+
+  function lessonNumberFromText(value) {
+    const match = String(value || '').match(/\b(\d{1,2})\b/);
+    return match ? Number(match[1]) : null;
+  }
+
+  function isRoomLine(value) {
+    return /^(?:(?:ауд(?:итория)?|каб(?:инет)?)\.?\s*)?\d{1,4}(?:[-/]\d{1,4})?[а-яa-z]?$/i.test(String(value || '').trim());
+  }
+
+  function isTeacherLine(value) {
+    const line = String(value || '').trim();
+    return /^[А-ЯЁ][а-яё-]+\s+[А-ЯЁ]\.?\s*[А-ЯЁ]?\.?$/u.test(line) ||
+      /^[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+$/u.test(line);
+  }
+
+  function parseCell(cellOrText) {
+    const element = cellOrText && typeof cellOrText.querySelectorAll === 'function';
+    const raw = element ? cellText(cellOrText) : String(cellOrText || '');
+    const lines = raw.split(/\r?\n/).map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    let subject = '';
+    let room = '';
+    let teacher = '';
+    let journalUrl = '';
+
+    if (element) {
+      const links = all('a', cellOrText).map((anchor) => ({
+        text: String(anchor.textContent || '').trim(),
+        title: String(anchor.getAttribute('title') || ''),
+        href: anchor.getAttribute('href') || ''
+      })).filter((link) => link.text);
+
+      const roomLink = links.find((link) => /аудитор|кабинет/i.test(link.title));
+      const teacherLink = links.find((link) => /преподав|teacher/i.test(link.title) || isTeacherLine(link.text));
+      const subjectLink = links.find((link) => link !== roomLink && link !== teacherLink);
+
+      if (subjectLink) {
+        subject = subjectLink.text;
+        journalUrl = subjectLink.href;
+      }
+      if (roomLink) room = roomLink.text;
+      if (teacherLink) teacher = teacherLink.text;
+    }
+
+    if (!room) {
+      const roomLine = lines.find(isRoomLine);
+      if (roomLine) room = roomLine.replace(/^(?:ауд(?:итория)?|каб(?:инет)?)\.?\s*/i, '');
+    }
+    if (!teacher) teacher = lines.find(isTeacherLine) || '';
+    if (!subject) subject = lines.find((line) => !isRoomLine(line) && !isTeacherLine(line)) || '';
+
+    if (lines.length === 1 && (!room || !teacher)) {
+      const combined = lines[0].match(/^(.*?)\s+(\d{2,4}[а-яa-z]?)\s+([А-ЯЁ][а-яё-]+\s+[А-ЯЁ]\.?\s*[А-ЯЁ]?\.?)$/u);
+      if (combined) {
+        subject = subject || combined[1].trim();
+        room = room || combined[2].trim();
+        teacher = teacher || combined[3].trim();
+      }
+    }
+
+    return {
+      subject: cleanText(subject, 100),
+      room: cleanText(room, 24),
+      teacher: cleanText(teacher, 100),
+      journalUrl: /^https?:\/\//i.test(journalUrl) ? journalUrl : ''
+    };
+  }
+
+  function expandTable(table) {
+    const matrix = [];
+    Array.from(table.rows).forEach((row, rowIndex) => {
+      matrix[rowIndex] ||= [];
+      let columnIndex = 0;
+      Array.from(row.cells).forEach((cell) => {
+        while (matrix[rowIndex][columnIndex]) columnIndex += 1;
+        const rowSpan = Math.max(1, Number(cell.rowSpan) || 1);
+        const colSpan = Math.max(1, Number(cell.colSpan) || 1);
+        for (let r = rowIndex; r < rowIndex + rowSpan; r += 1) {
+          matrix[r] ||= [];
+          for (let c = columnIndex; c < columnIndex + colSpan; c += 1) matrix[r][c] = cell;
+        }
+        columnIndex += colSpan;
+      });
+    });
+    return matrix;
+  }
+
+  function findHtmlSchedule(doc) {
+    const tables = all('table', doc);
+    const pageText = doc.body ? doc.body.textContent : '';
+    const year = guessYear(pageText);
+
+    for (const table of tables) {
+      const matrix = expandTable(table);
+      let dayColumn = -1;
+      let pairColumn = -1;
+      let headerRow = -1;
+
+      for (let r = 0; r < Math.min(matrix.length, 8); r += 1) {
+        const labels = (matrix[r] || []).map((cell) => cellText(cell).toLowerCase().replace(/\s+/g, ' ').trim());
+        const day = labels.findIndex((label) => /день|дата/.test(label));
+        const pair = labels.findIndex((label) => /пара|номер занятия|№/.test(label));
+        if (day >= 0 && pair >= 0) {
+          dayColumn = day;
+          pairColumn = pair;
+          headerRow = r;
+          break;
+        }
+      }
+      if (headerRow < 0) continue;
+
+      let subgroupColumn = -1;
+      let lastHeaderRow = headerRow;
+      for (let r = headerRow; r < Math.min(matrix.length, headerRow + 5); r += 1) {
+        const row = matrix[r] || [];
+        const column = row.findIndex((cell, index) => {
+          if (index <= pairColumn || !cell) return false;
+          const label = cellText(cell).toLowerCase().replace(/\s+/g, ' ').trim();
+          return /^(?:1|1-я|1 подгруппа|подгруппа 1|подгр\.?\s*1)$/.test(label);
+        });
+        if (column >= 0) {
+          subgroupColumn = column;
+          lastHeaderRow = r;
+          break;
+        }
+      }
+      if (subgroupColumn < 0) continue;
+
+      let timeColumn = -1;
+      const headerLabels = matrix[headerRow] || [];
+      timeColumn = headerLabels.findIndex((cell) => /время/i.test(cellText(cell)));
+
+      const items = [];
+      const dates = new Set();
+      let activeDate = '';
+
+      for (let r = lastHeaderRow + 1; r < matrix.length; r += 1) {
+        const row = matrix[r] || [];
+        const dayText = cellText(row[dayColumn]);
+        const foundDate = dateFromText(dayText, year);
+        if (foundDate) activeDate = foundDate;
+        if (!activeDate) continue;
+        dates.add(activeDate);
+
+        const number = lessonNumberFromText(cellText(row[pairColumn]));
+        if (!number) continue;
+        const details = parseCell(row[subgroupColumn]);
+        if (!details.subject) continue;
+
+        items.push({
+          date: activeDate,
+          lessonNumber: number,
+          time: timeColumn >= 0 ? cleanTime(cellText(row[timeColumn])) : '',
+          subject: details.subject,
+          room: details.room,
+          teacher: details.teacher,
+          journalUrl: details.journalUrl,
+          group: '',
+          subgroup: 1
+        });
+      }
+
+      if (items.length) return { items: items, dates: Array.from(dates).sort() };
+    }
+    return null;
+  }
+
+  function parsePlainSchedule(source) {
+    const lines = String(source || '').replace(/\r/g, '').split('\n').map((line) => line.trim()).filter(Boolean);
+    const splitCells = (line) => line.split('\t').map((cell) => cell.trim().replace(/^\|+|\|+$/g, '').trim());
+    const headerIndex = lines.findIndex((line) => {
+      const cells = splitCells(line).map((cell) => cell.toLowerCase());
+      return cells.some((cell) => /день|дата/.test(cell)) &&
+        cells.some((cell) => /пара|номер занятия|№/.test(cell));
+    });
+    if (headerIndex < 0) return null;
+
+    const headers = splitCells(lines[headerIndex]).map((cell) => cell.toLowerCase());
+    const dayColumn = headers.findIndex((cell) => /день|дата/.test(cell));
+    const pairColumn = headers.findIndex((cell) => /пара|номер занятия|№/.test(cell));
+    const subgroupColumn = headers.findIndex((cell) =>
+      /^(?:1|1-я|1 подгруппа|подгруппа 1|подгр\.?\s*1)$/.test(cell)
+    );
+    const timeColumn = headers.findIndex((cell) => /время/.test(cell));
+
+    if (dayColumn < 0 || pairColumn < 0 || subgroupColumn < 0) {
+      throw new Error('В заголовках не найдены колонки «День», «Пара» и «1». Скопируй таблицу вместе с заголовками.');
+    }
+
+    const year = guessYear(source);
+    const items = [];
+    const dates = new Set();
+    let activeDate = '';
+
+    for (let i = headerIndex + 1; i < lines.length; i += 1) {
+      const cells = splitCells(lines[i]);
+      const foundDate = dateFromText(cells[dayColumn] || '', year);
+      if (foundDate) activeDate = foundDate;
+      if (!activeDate) continue;
+      dates.add(activeDate);
+
+      const number = lessonNumberFromText(cells[pairColumn] || '');
+      if (!number) continue;
+      const details = parseCell(cells[subgroupColumn] || '');
+      if (!details.subject) continue;
+
+      items.push({
+        date: activeDate,
+        lessonNumber: number,
+        time: timeColumn >= 0 ? cleanTime(cells[timeColumn] || '') : '',
+        subject: details.subject,
+        room: details.room,
+        teacher: details.teacher,
+        journalUrl: details.journalUrl,
+        group: '',
+        subgroup: 1
+      });
+    }
+
+    return items.length ? { items: items, dates: Array.from(dates).sort() } : null;
+  }
+
+  function parseSource(source) {
+    const value = String(source || '').trim();
+    if (!value) throw new Error('Сначала вставь таблицу или HTML-код страницы.');
+    let parsed = null;
+
+    if (/<table[\s>]/i.test(value)) {
+      const doc = new DOMParser().parseFromString(value, 'text/html');
+      parsed = findHtmlSchedule(doc);
+    }
+    if (!parsed) parsed = parsePlainSchedule(value);
+
+    if (!parsed || !parsed.items.length) {
+      throw new Error('Не найдены занятия первой подгруппы. Проверь, что вставлена полная таблица с колонками «День», «Пара», «1» и «2».');
+    }
+
+    parsed.items.sort((a, b) => a.date.localeCompare(b.date) || a.lessonNumber - b.lessonNumber);
+    return parsed;
+  }
+
+  function renderPreview(parsed) {
+    const preview = get('#collegeImportPreview');
+    if (!preview) return;
+    const rows = parsed.items.map((item) => {
+      const date = parseDateKey(item.date);
+      const shortDate = String(date.getDate()).padStart(2, '0') + '.' + String(date.getMonth() + 1).padStart(2, '0');
+      const extra = [item.room ? 'ауд. ' + item.room : '', item.teacher].filter(Boolean).join(' · ');
+      return '<div class="college-preview-row">' +
+        '<span class="college-preview-date">' + escapeHtml(shortDate) + '</span>' +
+        '<span class="college-preview-number">' + item.lessonNumber + '</span>' +
+        '<span class="college-preview-subject">' + escapeHtml(item.subject) +
+        (extra ? '<small class="college-preview-extra">' + escapeHtml(extra) + '</small>' : '') +
+        '</span></div>';
+    }).join('');
+
+    preview.innerHTML =
+      '<div class="college-preview-head">Найдено: ' + parsed.items.length + ' пар · ' +
+      parsed.dates.length + ' дней · подгруппа 1</div>' + rows;
+    preview.hidden = false;
+  }
+
+  function previewSchedule() {
+    try {
+      const parsed = parseSource(get('#collegeScheduleInput')?.value || '');
+      setPending(parsed);
+      renderPreview(parsed);
+      setMessage('Проверка пройдена. Найдено ' + parsed.items.length + ' пар. Проверь предметы, даты и преподавателей.', 'success');
+    } catch (error) {
+      setPending(null);
+      const preview = get('#collegeImportPreview');
+      if (preview) {
+        preview.hidden = true;
+        preview.innerHTML = '';
+      }
+      setMessage(error.message || 'Не удалось прочитать расписание.', 'error');
+    }
+  }
+
+  function applySchedule() {
+    if (!pendingCollegeImport || !pendingCollegeImport.items.length) return;
+    const parsed = pendingCollegeImport;
+    const confirmed = window.confirm(
+      'Сохранить ' + parsed.items.length + ' пар первой подгруппы на ' + parsed.dates.length + ' дней?\n\n' +
+      'Отметки посещаемости и заметки для совпадающих номеров пар сохранятся. Профиль, домашние задания и достижения не изменятся.'
+    );
+    if (!confirmed) return;
+
+    parsed.dates.forEach((date) => {
+      const existing = Array.isArray(days[date]) ? days[date] : [];
+      const previous = new Map(
+        existing.filter((entry) => entry.collegeScheduleId)
+          .map((entry) => [Number(entry.lessonNumber), entry])
+      );
+      const otherEntries = existing.filter((entry) => !entry.collegeScheduleId);
+
+      const imported = parsed.items.filter((item) => item.date === date).map((item) => {
+        const old = previous.get(item.lessonNumber);
+        return {
+          id: old ? old.id : 'college_' + date.replace(/-/g, '') + '_' + item.lessonNumber,
+          scheduleId: null,
+          collegeScheduleId: date + '_' + item.lessonNumber + '_1',
+          lessonNumber: item.lessonNumber,
+          title: item.subject,
+          time: item.time || '',
+          room: item.room || '',
+          teacher: item.teacher || '',
+          group: item.group || '',
+          subgroup: 1,
+          journalUrl: item.journalUrl || '',
+          attended: old ? old.attended : null,
+          markedAt: old ? old.markedAt : null,
+          note: old ? old.note : '',
+          custom: false
+        };
+      });
+
+      const next = otherEntries.concat(imported).sort(compareLessons);
+      if (next.length) days[date] = next;
+      else delete days[date];
+    });
+
+    saveDays();
+    setPending(null);
+    const button = get('[data-apply-college-schedule]');
+    if (button) button.disabled = true;
+    if (typeof renderAll === 'function') renderAll();
+    setMessage('Готово: расписание первой подгруппы сохранено. Остальные данные CampusStreak не изменились.', 'success');
+  }
+
+  async function loadByUrl() {
+    const url = String(get('#collegeScheduleUrl')?.value || '').trim();
+    if (!url) {
+      setMessage('Сначала вставь ссылку на страницу расписания.', 'error');
+      return;
+    }
+    try {
+      const parsedUrl = new URL(url);
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') throw new Error('Нужна HTTP- или HTTPS-ссылка.');
+
+      const proxy = String(get('#collegeScheduleProxy')?.value || '').trim().replace(/\/+$/, '');
+      if (!proxy) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+        setMessage('Страница открыта в новой вкладке. Для автоматической загрузки по ссылке настрой прокси по инструкции college-proxy-setup.md. Пока скопируй таблицу и вставь её в поле ниже.', 'error');
+        return;
+      }
+
+      localStorage.setItem(PROXY_STORAGE_KEY, proxy);
+      const response = await fetch(proxy + '/?url=' + encodeURIComponent(url), {
+        method: 'GET',
+        headers: { Accept: 'text/html' }
+      });
+      if (!response.ok) throw new Error('Прокси вернул HTTP ' + response.status + '.');
+      const html = await response.text();
+      if (html.length > 2 * 1024 * 1024) throw new Error('Страница больше 2 МБ — импорт остановлен.');
+
+      const parsed = parseSource(html);
+      const textarea = get('#collegeScheduleInput');
+      if (textarea) textarea.value = html;
+      setPending(parsed);
+      renderPreview(parsed);
+      setMessage('Страница загружена. Найдено ' + parsed.items.length + ' пар первой подгруппы. Проверь и сохрани расписание.', 'success');
+    } catch (error) {
+      setPending(null);
+      setMessage((error.message || 'Не удалось загрузить страницу.') + ' Проверь адрес страницы и прокси либо вставь скопированную таблицу.', 'error');
+    }
+  }
+
+  const baseRenderSchedule = renderSchedule;
+  renderSchedule = function() {
+    const keys = currentWeekKeys();
+    const hasImported = keys.some((key) =>
+      (Array.isArray(days[key]) ? days[key] : []).some((entry) => entry.collegeScheduleId)
+    );
+    if (!hasImported) {
+      baseRenderSchedule();
+      return;
+    }
+
+    const grid = get('#weekGrid');
+    const summary = get('#scheduleSummary');
+    if (!grid) return;
+
+    const total = keys.reduce((sum, key) =>
+      sum + (Array.isArray(days[key]) ? days[key].filter((entry) => entry.collegeScheduleId).length : 0), 0
+    );
+    if (summary) summary.textContent = total + ' пар · расписание колледжа · подгруппа 1';
+
+    const monday = startOfCurrentWeek();
+    const now = todayKey();
+    grid.innerHTML = WEEKDAYS_FULL.map((dayName, dayIndex) => {
+      const date = addDays(monday, dayIndex);
+      const key = dateKey(date);
+      const lessons = (Array.isArray(days[key]) ? days[key] : [])
+        .filter((entry) => entry.collegeScheduleId)
+        .sort((a, b) => Number(a.lessonNumber || 0) - Number(b.lessonNumber || 0));
+
+      const lessonMarkup = lessons.length ? lessons.map((lesson) =>
+        '<article class="week-item is-college-item">' +
+          '<time class="week-item-time"><svg class="icon"><use href="#i-clock"></use></svg>' +
+          '<span class="week-item-number">' + (lesson.lessonNumber ? 'Пара ' + lesson.lessonNumber : 'Занятие') + '</span>' +
+          (lesson.time ? ' · ' + escapeHtml(lesson.time) : '') + '</time>' +
+          '<h4>' + escapeHtml(lesson.title) + '</h4>' +
+          (lesson.room ? '<p class="week-item-room"><svg class="icon"><use href="#i-pin"></use></svg>ауд. ' + escapeHtml(lesson.room) + '</p>' : '') +
+          (lesson.teacher ? '<p class="week-item-teacher">' + escapeHtml(lesson.teacher) + '</p>' : '') +
+        '</article>'
+      ).join('') : '<p class="week-empty">Свободно</p>';
+
+      return '<section class="week-day' + (key === now ? ' is-today' : '') + '" aria-label="' + escapeHtml(dayName) + '">' +
+        '<header class="week-day-head" title="' + escapeHtml(dayName + ', ' + date.getDate() + ' ' + MONTHS_GENITIVE[date.getMonth()]) + '">' +
+          '<span class="week-day-name">' + WEEKDAYS_SHORT[dayIndex] + '</span>' +
+          '<span class="week-day-date">' + date.getDate() + '</span>' +
+        '</header>' +
+        '<div class="week-day-lessons">' + lessonMarkup + '</div>' +
+        '<button class="week-add" type="button" data-open-schedule data-day="' + dayIndex + '">' +
+          '<svg class="icon"><use href="#i-plus"></use></svg>Добавить вручную' +
+        '</button>' +
+      '</section>';
+    }).join('');
+  };
+
+  const baseRenderToday = renderToday;
+  renderToday = function() {
+    baseRenderToday();
+    const entries = Array.isArray(days[todayKey()]) ? days[todayKey()] : [];
+    const byId = new Map(entries.map((entry) => [entry.id, entry]));
+
+    all('#todayList [data-lesson-id]').forEach((card) => {
+      const entry = byId.get(card.dataset.lessonId);
+      if (!entry || !entry.collegeScheduleId) return;
+
+      card.querySelector('[data-delete-oneoff]')?.remove();
+      const leftStrong = card.querySelector('.lesson-time strong');
+      const leftCaption = card.querySelector('.lesson-time span');
+      if (leftStrong && !entry.time && entry.lessonNumber) leftStrong.textContent = '№ ' + entry.lessonNumber;
+      if (leftCaption) leftCaption.textContent = 'по расписанию';
+
+      if (entry.teacher && !card.querySelector('.college-teacher-line')) {
+        const meta = card.querySelector('.lesson-meta');
+        if (meta) {
+          const teacher = document.createElement('span');
+          teacher.className = 'meta-item college-teacher-line';
+          teacher.textContent = entry.teacher;
+          meta.appendChild(teacher);
+        }
+      }
+    });
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const proxyInput = get('#collegeScheduleProxy');
+    if (proxyInput) {
+      try {
+        proxyInput.value = localStorage.getItem(PROXY_STORAGE_KEY) || '';
+      } catch {
+        proxyInput.value = '';
+      }
+    }
+  }, { once: true });
+
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    if (target.closest('[data-preview-college-schedule]')) {
+      previewSchedule();
+      return;
+    }
+    if (target.closest('[data-apply-college-schedule]')) {
+      applySchedule();
+      return;
+    }
+    if (target.closest('[data-load-college-url]')) loadByUrl();
+  });
+
+  document.addEventListener('input', (event) => {
+    if (event.target && event.target.id === 'collegeScheduleInput') {
+      setPending(null);
+      const preview = get('#collegeImportPreview');
+      if (preview) preview.hidden = true;
+      setMessage('Таблица изменена. Нажми «Проверить расписание» ещё раз.');
+    }
+  });
+})();
