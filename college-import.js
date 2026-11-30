@@ -155,9 +155,15 @@
       let dayColumn = -1;
       let pairColumn = -1;
       let headerRow = -1;
+      let subgroupColumn = -1;
+      let lastHeaderRow = -1;
+      let timeColumn = -1;
 
-      for (let r = 0; r < Math.min(matrix.length, 8); r += 1) {
-        const labels = (matrix[r] || []).map((cell) => cellText(cell).toLowerCase().replace(/\s+/g, ' ').trim());
+      // Сначала пробуем штатную таблицу с явными заголовками.
+      for (let r = 0; r < Math.min(matrix.length, 10); r += 1) {
+        const labels = (matrix[r] || []).map((cell) =>
+          cellText(cell).toLowerCase().replace(/\s+/g, ' ').trim()
+        );
         const day = labels.findIndex((label) => /день|дата/.test(label));
         const pair = labels.findIndex((label) => /пара|номер занятия|№/.test(label));
         if (day >= 0 && pair >= 0) {
@@ -167,28 +173,55 @@
           break;
         }
       }
-      if (headerRow < 0) continue;
 
-      let subgroupColumn = -1;
-      let lastHeaderRow = headerRow;
-      for (let r = headerRow; r < Math.min(matrix.length, headerRow + 5); r += 1) {
-        const row = matrix[r] || [];
-        const column = row.findIndex((cell, index) => {
-          if (index <= pairColumn || !cell) return false;
-          const label = cellText(cell).toLowerCase().replace(/\s+/g, ' ').trim();
-          return /^(?:1|1-я|1 подгруппа|подгруппа 1|подгр\.?\s*1)$/.test(label);
-        });
-        if (column >= 0) {
-          subgroupColumn = column;
-          lastHeaderRow = r;
-          break;
+      if (headerRow >= 0) {
+        lastHeaderRow = headerRow;
+        for (let r = headerRow; r < Math.min(matrix.length, headerRow + 6); r += 1) {
+          const row = matrix[r] || [];
+          const column = row.findIndex((cell, index) => {
+            if (index <= pairColumn || !cell) return false;
+            const label = cellText(cell).toLowerCase().replace(/\s+/g, ' ').trim();
+            return /^(?:1|1-я|1 подгруппа|подгруппа 1|подгр\.?\s*1)$/.test(label);
+          });
+          if (column >= 0) {
+            subgroupColumn = column;
+            lastHeaderRow = r;
+            break;
+          }
         }
-      }
-      if (subgroupColumn < 0) continue;
+        const headerLabels = matrix[headerRow] || [];
+        timeColumn = headerLabels.findIndex((cell) => /время/i.test(cellText(cell)));
+      } else {
+        // В некоторых версиях сайта заголовки таблицы в HTML отсутствуют.
+        // Тогда определяем столбец даты по значениям дат, номер пары —
+        // по коротким числам справа от него, а колонку 1-й подгруппы
+        // считаем следующей колонкой. Колонка 2-й подгруппы игнорируется.
+        const width = Math.max(0, ...matrix.map((row) => row.length));
+        for (let column = 0; column < width; column += 1) {
+          if (matrix.some((row) => dateFromText(cellText(row[column]), year))) {
+            dayColumn = column;
+            break;
+          }
+        }
+        if (dayColumn < 0) continue;
 
-      let timeColumn = -1;
-      const headerLabels = matrix[headerRow] || [];
-      timeColumn = headerLabels.findIndex((cell) => /время/i.test(cellText(cell)));
+        let bestPairCount = 0;
+        for (let column = dayColumn + 1; column < width; column += 1) {
+          const count = matrix.reduce((sum, row) => {
+            const value = cellText(row[column]).replace(/\s+/g, '').trim();
+            return sum + (/^\d{1,2}$/.test(value) ? 1 : 0);
+          }, 0);
+          if (count > bestPairCount) {
+            bestPairCount = count;
+            pairColumn = column;
+          }
+        }
+        if (pairColumn < 0 || bestPairCount < 1) continue;
+        subgroupColumn = pairColumn + 1;
+        lastHeaderRow = -1;
+      }
+
+      if (dayColumn < 0 || pairColumn < 0 || subgroupColumn < 0) continue;
 
       const items = [];
       const dates = new Set();
@@ -202,8 +235,11 @@
         if (!activeDate) continue;
         dates.add(activeDate);
 
-        const number = lessonNumberFromText(cellText(row[pairColumn]));
-        if (!number) continue;
+        const pairText = cellText(row[pairColumn]).replace(/\s+/g, '').trim();
+        if (!/^\d{1,2}$/.test(pairText)) continue;
+        const number = Number(pairText);
+        if (number < 1 || number > 20) continue;
+
         const details = parseCell(row[subgroupColumn]);
         if (!details.subject) continue;
 
