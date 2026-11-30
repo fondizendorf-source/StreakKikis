@@ -469,7 +469,7 @@ function normalizeDays(raw) {
           teacher: cleanText(entry.teacher, 100),
           group: cleanText(entry.group, 40),
           subgroup: entry.subgroup === 1 ? 1 : null,
-          journalUrl: typeof entry.journalUrl === 'string' && /^https?:\\/\\//i.test(entry.journalUrl)
+          journalUrl: typeof entry.journalUrl === 'string' && /^https?:\/\//i.test(entry.journalUrl)
             ? entry.journalUrl.slice(0, 500)
             : '',
           title,
