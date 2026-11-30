@@ -145,26 +145,47 @@
     return matrix;
   }
 
+  function parseScheduleCell(cell) {
+    if (cell && typeof cell.querySelectorAll === 'function') return parseCell(cell);
+    const raw = String(cell || '').trim();
+    if (!raw) return { subject: '', room: '', teacher: '', journalUrl: '' };
+    if (/\[[^\]]+\]\(https?:\/\//i.test(raw)) return parseMarkdownCell(raw);
+    return parseCell(raw);
+  }
+
+  function combineScheduleCells(cells) {
+    const details = [];
+    const seen = new Set();
+
+    cells.forEach((cell) => {
+      const parsed = parseScheduleCell(cell);
+      if (!parsed.subject && !parsed.room && !parsed.teacher) return;
+      const key = [
+        parsed.subject.toLowerCase(),
+        parsed.room.toLowerCase(),
+        parsed.teacher.toLowerCase()
+      ].join('|');
+      if (seen.has(key)) return;
+      seen.add(key);
+      details.push(parsed);
+    });
+
+    const uniqueValues = (key) => Array.from(new Set(
+      details.map((item) => item[key]).filter(Boolean)
+    ));
+
+    return {
+      subject: uniqueValues('subject').join(' / '),
+      room: uniqueValues('room').join(' / '),
+      teacher: uniqueValues('teacher').join(' / '),
+      journalUrl: details.find((item) => item.journalUrl)?.journalUrl || ''
+    };
+  }
+
   function findHtmlSchedule(doc) {
     const tables = all('table', doc);
     const pageText = doc.body ? doc.body.textContent : '';
     const year = guessYear(pageText);
-
-    const pairNumber = (value) => {
-      const match = String(value || '').replace(/\\u00a0/g, ' ').trim()
-        .match(/^(?:№|#)?\\s*(\\d{1,2})(?:\\s*(?:пара|занятие))?[.)]?\\s*$/i);
-      if (!match) return null;
-      const number = Number(match[1]);
-      return number >= 1 && number <= 20 ? number : null;
-    };
-
-    const isFirstSubgroupHeader = (value) => {
-      const label = String(value || '').toLowerCase().replace(/ё/g, 'е').replace(/\\s+/g, ' ').trim();
-      return label === '1' ||
-        /(?:^|\\s)(?:1(?:\\s*[-–]?\\s*я)?|первая)\\s*(?:подгрупп\\w*|групп\\w*)/.test(label) ||
-        /(?:подгрупп\\w*|групп\\w*)\\s*(?:№\\s*)?1(?:\\s|$)/.test(label) ||
-        /^1\\s*подгр\\.?$/.test(label);
-    };
 
     for (const table of tables) {
       const matrix = expandTable(table);
@@ -174,17 +195,15 @@
       let dayColumn = -1;
       let pairColumn = -1;
       let headerRow = -1;
-      let subgroupColumn = -1;
       let lastHeaderRow = -1;
       let timeColumn = -1;
 
-      // Вариант 1: таблица содержит строку с явными заголовками.
       for (let r = 0; r < Math.min(matrix.length, 12); r += 1) {
         const labels = (matrix[r] || []).map((cell) =>
-          cellText(cell).toLowerCase().replace(/\\s+/g, ' ').trim()
+          cellText(cell).toLowerCase().replace(/\s+/g, ' ').trim()
         );
-        const day = labels.findIndex((label) => /день|дата/.test(label));
-        const pair = labels.findIndex((label) => /пара|номер занятия|№/.test(label));
+        const day = labels.findIndex((label) => /день|дата|число/.test(label));
+        const pair = labels.findIndex((label) => /пара|номер занятия|занятие|урок|№/.test(label));
         if (day >= 0 && pair >= 0) {
           dayColumn = day;
           pairColumn = pair;
@@ -195,23 +214,14 @@
 
       if (headerRow >= 0) {
         lastHeaderRow = headerRow;
-        for (let r = headerRow; r < Math.min(matrix.length, headerRow + 9); r += 1) {
-          const row = matrix[r] || [];
-          const column = row.findIndex((cell, index) =>
-            index > pairColumn && cell && isFirstSubgroupHeader(cellText(cell))
-          );
-          if (column >= 0) {
-            subgroupColumn = column;
-            lastHeaderRow = r;
+        for (let r = headerRow; r < Math.min(matrix.length, headerRow + 5); r += 1) {
+          const time = (matrix[r] || []).findIndex((cell) => /время/i.test(cellText(cell)));
+          if (time >= 0) {
+            timeColumn = time;
             break;
           }
         }
-        const headerLabels = matrix[headerRow] || [];
-        timeColumn = headerLabels.findIndex((cell) => /время/i.test(cellText(cell)));
       } else {
-        // Вариант 2: сайт может отдавать таблицу без строки заголовков.
-        // Выбираем столбец с наибольшим числом дат, а затем ближайший
-        // подходящий столбец с номерами пар (1, 2, 3... или «№ 1»).
         const dateScores = Array(width).fill(0);
         matrix.forEach((row) => row.forEach((cell, column) => {
           if (dateFromText(cellText(cell), year)) dateScores[column] += 1;
@@ -223,9 +233,10 @@
 
         let bestPairScore = 0;
         for (let column = dayColumn + 1; column < width; column += 1) {
-          const score = matrix.reduce((sum, row) =>
-            sum + (pairNumber(cellText(row[column])) ? 1 : 0), 0
-          );
+          const score = matrix.reduce((sum, row) => {
+            const value = cellText(row[column]).replace(/\u00a0/g, ' ').trim();
+            return sum + (/^(?:№|#)?\s*\d{1,2}[.)]?$/.test(value) ? 1 : 0);
+          }, 0);
           if (score > bestPairScore) {
             bestPairScore = score;
             pairColumn = column;
@@ -237,34 +248,11 @@
 
       if (dayColumn < 0 || pairColumn < 0) continue;
 
-      // Самый надёжный признак предметной колонки — ссылка журнала занятий.
-      // Если их несколько, первая после номера пары относится к подгруппе 1.
-      if (subgroupColumn < 0) {
-        for (let column = pairColumn + 1; column < width; column += 1) {
-          const journalLinks = matrix.reduce((sum, row) => {
-            const cell = row[column];
-            if (!cell || typeof cell.querySelectorAll !== 'function') return sum;
-            return sum + all('a', cell).filter((anchor) =>
-              /журнал занятий/i.test(anchor.getAttribute('title') || '')
-            ).length;
-          }, 0);
-          if (journalLinks > 0) {
-            subgroupColumn = column;
-            break;
-          }
-        }
-      }
-
-      // Последний резервный вариант: первый столбец сразу после номера пары.
-      if (subgroupColumn < 0) subgroupColumn = pairColumn + 1;
-      if (subgroupColumn >= width) continue;
-
       const items = [];
       const dates = new Set();
       let activeDate = '';
-      const firstDataRow = Math.max(0, lastHeaderRow + 1);
 
-      for (let r = firstDataRow; r < matrix.length; r += 1) {
+      for (let r = Math.max(0, lastHeaderRow + 1); r < matrix.length; r += 1) {
         const row = matrix[r] || [];
         const foundDate = dateFromText(cellText(row[dayColumn]), year) ||
           row.slice(0, pairColumn)
@@ -274,13 +262,25 @@
         if (foundDate) activeDate = foundDate;
         if (!activeDate) continue;
 
-        const number = pairNumber(cellText(row[pairColumn]));
-        if (!number) continue;
+        const pairText = cellText(row[pairColumn]).replace(/\u00a0/g, ' ').trim();
+        const pairMatch = pairText.match(/^(?:№|#)?\s*(\d{1,2})(?:\s*(?:пара|занятие))?[.)]?\s*$/i);
+        const number = pairMatch ? Number(pairMatch[1]) : null;
+        if (!number || number < 1 || number > 20) continue;
 
-        const details = parseCell(row[subgroupColumn]);
+        const lessonCells = [];
+        const seenCells = new Set();
+        for (let column = pairColumn + 1; column < row.length; column += 1) {
+          if (column === timeColumn) continue;
+          const cell = row[column];
+          if (!cell || seenCells.has(cell)) continue;
+          seenCells.add(cell);
+          lessonCells.push(cell);
+        }
+
+        const details = combineScheduleCells(lessonCells);
         if (!details.subject) continue;
 
-        const item = {
+        items.push({
           date: activeDate,
           lessonNumber: number,
           time: timeColumn >= 0 ? cleanTime(cellText(row[timeColumn])) : '',
@@ -288,21 +288,16 @@
           room: details.room,
           teacher: details.teacher,
           journalUrl: details.journalUrl,
-          group: '',
-          subgroup: 1
-        };
-
-        items.push(item);
+          group: ''
+        });
         dates.add(activeDate);
       }
 
-      if (items.length) {
-        return {
-          items,
-          dates: Array.from(dates).sort(),
-          inferredDates: []
-        };
-      }
+      if (items.length) return {
+        items,
+        dates: Array.from(dates).sort(),
+        inferredDates: []
+      };
     }
     return null;
   }
@@ -384,44 +379,37 @@
     rows.forEach((cells) => {
       const first = cells[0] || '';
       const second = cells[1] || '';
-      const third = cells[2] || '';
       const foundDate = dateFromText(first, year);
 
       if (foundDate) {
         activeDate = foundDate;
         dates.add(activeDate);
 
-        // В строке с датой первый номер пары находится во второй ячейке,
-        // а первая подгруппа — в третьей. Четвёртая колонка (подгруппа 2)
-        // намеренно не используется.
-        const pairNumber = lessonNumberFromText(second);
-        if (pairNumber) {
-          const details = parseMarkdownCell(third);
+        const number = lessonNumberFromText(second);
+        if (number) {
+          const details = combineScheduleCells(cells.slice(2));
           if (details.subject) {
             items.push({
               date: activeDate,
-              lessonNumber: pairNumber,
+              lessonNumber: number,
               time: '',
               subject: details.subject,
               room: details.room,
               teacher: details.teacher,
               journalUrl: details.journalUrl,
-              group: '',
-              subgroup: 1
+              group: ''
             });
           }
         }
         return;
       }
 
-      // Строки продолжения дня: номер пары в первой ячейке,
-      // первая подгруппа — во второй; третья ячейка относится ко второй подгруппе.
-      const pairNumber = lessonNumberFromText(first);
-      if (pairNumber && /^\s*\**\d{1,2}\**\s*$/.test(first)) {
-        const details = parseMarkdownCell(second);
+      const number = lessonNumberFromText(first);
+      if (number && /^\s*\**\d{1,2}\**\s*$/.test(first)) {
+        const details = combineScheduleCells(cells.slice(1));
         if (details.subject) {
           const entry = {
-            lessonNumber: pairNumber,
+            lessonNumber: number,
             subject: details.subject,
             room: details.room,
             teacher: details.teacher,
@@ -430,14 +418,13 @@
           if (activeDate) {
             items.push({
               date: activeDate,
-              lessonNumber: pairNumber,
+              lessonNumber: number,
               time: '',
               subject: details.subject,
               room: details.room,
               teacher: details.teacher,
               journalUrl: details.journalUrl,
-              group: '',
-              subgroup: 1
+              group: ''
             });
           } else {
             firstDayRows.push(entry);
@@ -446,11 +433,8 @@
         return;
       }
 
-      // В некоторых копиях Markdown первая строка понедельника теряет
-      // пустые ячейки с датой и номером пары. Запомним её как пару №1,
-      // а дату выведем позже из первой явной даты (например, вторник 01.12).
       if (!activeDate && first && /\]\(https?:\/\//i.test(first)) {
-        const details = parseMarkdownCell(first);
+        const details = combineScheduleCells(cells);
         if (details.subject) {
           firstDayRows.push({
             lessonNumber: 1,
@@ -465,8 +449,7 @@
 
     if (firstDayRows.length && dates.size) {
       const firstDate = Array.from(dates).sort()[0];
-      const mondayCandidate = addDays(parseDateKey(firstDate), -1);
-      const inferredDate = dateKey(mondayCandidate);
+      const inferredDate = dateKey(addDays(parseDateKey(firstDate), -1));
       inferredDateValue = inferredDate;
 
       firstDayRows.forEach((entry) => {
@@ -478,8 +461,7 @@
           room: entry.room,
           teacher: entry.teacher,
           journalUrl: entry.journalUrl,
-          group: '',
-          subgroup: 1
+          group: ''
         });
       });
       dates.add(inferredDate);
@@ -487,7 +469,7 @@
 
     if (!items.length) return null;
     return {
-      items: items,
+      items,
       dates: Array.from(dates).sort(),
       inferredDates: inferredDateValue ? [inferredDateValue] : []
     };
@@ -495,19 +477,14 @@
 
   function parsePlainSchedule(source) {
     const lines = String(source || '')
-      .replace(/\\r/g, '')
-      .split('\\n')
+      .replace(/\r/g, '')
+      .split('\n')
       .map((line) => line.trim())
       .filter(Boolean);
 
     const splitCells = (line) => {
-      // Буфер обмена браузера обычно отдаёт таблицу с табуляцией.
-      // Также поддерживаем текст, скопированный как Markdown-таблица.
-      if (line.includes('\\t')) return line.split('\\t').map((cell) => cell.trim());
-      if (line.startsWith('|')) {
-        const cells = splitMarkdownRow(line);
-        return cells || [];
-      }
+      if (line.includes('\t')) return line.split('\t').map((cell) => cell.trim());
+      if (line.startsWith('|')) return splitMarkdownRow(line) || [];
       return line.split(/ {2,}/).map((cell) => cell.trim());
     };
 
@@ -515,31 +492,22 @@
       .toLowerCase()
       .replace(/ё/g, 'е')
       .replace(/[.:№#]/g, ' ')
-      .replace(/\\s+/g, ' ')
+      .replace(/\s+/g, ' ')
       .trim();
 
     const isDayHeader = (value) => /день|дата|число/.test(normalizeHeader(value));
     const isPairHeader = (value) => /пара|номер занятия|занятие|урок|^n$/.test(normalizeHeader(value));
 
-    const isFirstSubgroupHeader = (value) => {
-      const label = normalizeHeader(value);
-      return /^(?:1|1 я|первая|i)$/.test(label) ||
-        /^(?:1|1 я|первая)\\s*(?:подгрупп[аы]?|групп[аы]?)$/.test(label) ||
-        /^(?:подгрупп[аы]?|групп[аы]?)\\s*(?:номер\\s*)?1$/.test(label) ||
-        /^1\\s*(?:подгр|гр)$/.test(label);
-    };
-
     const rows = lines.map(splitCells).filter((cells) => cells.length > 1);
     if (!rows.length) return null;
 
-    let headerIndex = rows.findIndex((cells) =>
+    const headerIndex = rows.findIndex((cells) =>
       cells.some(isDayHeader) && cells.some(isPairHeader)
     );
 
     const year = guessYear(source);
     let dayColumn = -1;
     let pairColumn = -1;
-    let subgroupColumn = -1;
     let timeColumn = -1;
     let dataStart = 0;
 
@@ -548,30 +516,10 @@
       dayColumn = headers.findIndex(isDayHeader);
       pairColumn = headers.findIndex(isPairHeader);
       timeColumn = headers.findIndex((cell) => /время/.test(cell));
-
-      // Некоторые сайты разбивают заголовок «Подгруппа 1 / 2» на две строки:
-      // сначала слово «Подгруппа», затем отдельные ячейки «1» и «2».
-      for (let r = headerIndex; r < Math.min(rows.length, headerIndex + 5); r += 1) {
-        const column = rows[r].findIndex((cell, index) =>
-          index > pairColumn && isFirstSubgroupHeader(cell)
-        );
-        if (column >= 0) {
-          subgroupColumn = column;
-          dataStart = r + 1;
-          break;
-        }
-      }
-
-      if (subgroupColumn < 0) {
-        // В расписании колледжа после номера пары первым идёт столбец
-        // первой подгруппы, следующим — второй. Второй мы не читаем.
-        subgroupColumn = pairColumn + 1;
-        dataStart = headerIndex + 1;
-      }
+      dataStart = headerIndex + 1;
     } else {
-      // Если заголовки не попали в буфер обмена, определяем столбцы
-      // по повторяющимся датам и номерам пар.
-      const dateScores = Array(Math.max(...rows.map((row) => row.length))).fill(0);
+      const width = Math.max(0, ...rows.map((row) => row.length));
+      const dateScores = Array(width).fill(0);
       rows.forEach((row) => row.forEach((cell, column) => {
         if (dateFromText(cell, year)) dateScores[column] += 1;
       }));
@@ -581,7 +529,7 @@
       if (dayColumn < 0 || dateScores[dayColumn] < 1) return null;
 
       let bestPairScore = 0;
-      for (let column = dayColumn + 1; column < dateScores.length; column += 1) {
+      for (let column = dayColumn + 1; column < width; column += 1) {
         const score = rows.reduce((sum, row) =>
           sum + (lessonNumberFromText(row[column] || '') ? 1 : 0), 0
         );
@@ -591,11 +539,10 @@
         }
       }
       if (pairColumn < 0 || bestPairScore < 1) return null;
-      subgroupColumn = pairColumn + 1;
       dataStart = 0;
     }
 
-    if (dayColumn < 0 || pairColumn < 0 || subgroupColumn < 0) return null;
+    if (dayColumn < 0 || pairColumn < 0) return null;
 
     const items = [];
     const dates = new Set();
@@ -603,19 +550,20 @@
 
     for (let i = dataStart; i < rows.length; i += 1) {
       const cells = rows[i];
-      const foundDate = dateFromText(cells[dayColumn] || '', year);
+      const foundDate = dateFromText(cells[dayColumn] || '', year) ||
+        cells.slice(0, pairColumn)
+          .map((value) => dateFromText(value, year))
+          .find(Boolean) || '';
       if (foundDate) activeDate = foundDate;
       if (!activeDate) continue;
 
       const number = lessonNumberFromText(cells[pairColumn] || '');
       if (!number || number < 1 || number > 20) continue;
 
-      // Для обычной скопированной таблицы читаем только первую колонку
-      // после номера пары; данные второй подгруппы остаются нетронутыми.
-      const rawDetails = cells[subgroupColumn] || '';
-      const details = /\\[[^\\]]+\\]\\(https?:\\/\\//i.test(rawDetails)
-        ? parseMarkdownCell(rawDetails)
-        : parseCell(rawDetails);
+      const lessonCells = cells.filter((cell, column) =>
+        column > pairColumn && column !== timeColumn
+      );
+      const details = combineScheduleCells(lessonCells);
       if (!details.subject) continue;
 
       items.push({
@@ -626,8 +574,7 @@
         room: details.room,
         teacher: details.teacher,
         journalUrl: details.journalUrl,
-        group: '',
-        subgroup: 1
+        group: ''
       });
       dates.add(activeDate);
     }
@@ -682,7 +629,7 @@
       : '';
     preview.innerHTML =
       '<div class="college-preview-head">Найдено: ' + parsed.items.length + ' пар · ' +
-      parsed.dates.length + ' дней · подгруппа 1</div>' + inferredNote + rows;
+      parsed.dates.length + ' дней</div>' + inferredNote + rows;
     preview.hidden = false;
   }
 
@@ -771,7 +718,7 @@
       renderPreview(parsed);
       setMessage(
         'Страница колледжа обработана. Найдено ' + parsed.items.length +
-        ' пар первой подгруппы. Проверь даты и предметы, затем нажми «Сохранить расписание».',
+        ' пар. Проверь даты и предметы, затем нажми «Сохранить расписание».',
         'success'
       );
     } catch (error) {
@@ -790,7 +737,7 @@
     if (!pendingCollegeImport || !pendingCollegeImport.items.length) return;
     const parsed = pendingCollegeImport;
     const confirmed = window.confirm(
-      'Обновить будущие занятия первой подгруппы? Найдено ' + parsed.items.length +
+      'Обновить расписание? Найдено ' + parsed.items.length +
       ' пар на ' + parsed.dates.length + ' дней.\n\n' +
       'Прошедшие даты не изменятся. Отмеченные занятия за сегодня сохранятся вместе с заметками. ' +
       'Профиль, домашние задания и достижения не изменятся.'
@@ -838,7 +785,6 @@
             room: item.room || '',
             teacher: item.teacher || '',
             group: item.group || '',
-            subgroup: 1,
             journalUrl: item.journalUrl || '',
             attended: previous ? previous.attended : null,
             markedAt: previous ? previous.markedAt : null,
@@ -889,7 +835,7 @@
     const total = keys.reduce((sum, key) =>
       sum + (Array.isArray(days[key]) ? days[key].filter((entry) => entry.collegeScheduleId).length : 0), 0
     );
-    if (summary) summary.textContent = total + ' пар · расписание колледжа · подгруппа 1';
+    if (summary) summary.textContent = total + ' пар · расписание колледжа';
 
     const monday = startOfCurrentWeek();
     const now = todayKey();
