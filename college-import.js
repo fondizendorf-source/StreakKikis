@@ -380,70 +380,77 @@
       const first = cells[0] || '';
       const second = cells[1] || '';
       const foundDate = dateFromText(first, year);
-
       if (foundDate) {
         activeDate = foundDate;
         dates.add(activeDate);
+      }
 
-        const number = lessonNumberFromText(second);
-        if (number) {
+      let number = null;
+      let lessonCells = [];
+
+      if (foundDate) {
+        number = lessonNumberFromText(second);
+        lessonCells = cells.slice(2);
+      } else if (first && /^\s*\**\d{1,2}\**\s*$/.test(first)) {
+        number = lessonNumberFromText(first);
+        lessonCells = cells.slice(1);
+      } else if (!first && second && /^\s*\**\d{1,2}\**\s*$/.test(second)) {
+        // При объединённой ячейке даты первая колонка продолжения пустая,
+        // а номер пары остаётся во второй колонке.
+        number = lessonNumberFromText(second);
+        lessonCells = cells.slice(2);
+      }
+
+      if (!number || number < 1 || number > 20) {
+        if (!activeDate && !first && second && /^\s*\**\d{1,2}\**\s*$/.test(second)) {
           const details = combineScheduleCells(cells.slice(2));
           if (details.subject) {
-            items.push({
-              date: activeDate,
-              lessonNumber: number,
-              time: '',
+            firstDayRows.push({
+              lessonNumber: lessonNumberFromText(second),
               subject: details.subject,
               room: details.room,
               teacher: details.teacher,
-              journalUrl: details.journalUrl,
-              group: ''
+              journalUrl: details.journalUrl
+            });
+          }
+        } else if (!activeDate && first && /\]\(https?:\/\//i.test(first)) {
+          const details = combineScheduleCells(cells);
+          if (details.subject) {
+            firstDayRows.push({
+              lessonNumber: 1,
+              subject: details.subject,
+              room: details.room,
+              teacher: details.teacher,
+              journalUrl: details.journalUrl
             });
           }
         }
         return;
       }
 
-      const number = lessonNumberFromText(first);
-      if (number && /^\s*\**\d{1,2}\**\s*$/.test(first)) {
-        const details = combineScheduleCells(cells.slice(1));
-        if (details.subject) {
-          const entry = {
-            lessonNumber: number,
-            subject: details.subject,
-            room: details.room,
-            teacher: details.teacher,
-            journalUrl: details.journalUrl
-          };
-          if (activeDate) {
-            items.push({
-              date: activeDate,
-              lessonNumber: number,
-              time: '',
-              subject: details.subject,
-              room: details.room,
-              teacher: details.teacher,
-              journalUrl: details.journalUrl,
-              group: ''
-            });
-          } else {
-            firstDayRows.push(entry);
-          }
-        }
-        return;
-      }
+      const details = combineScheduleCells(lessonCells);
+      if (!details.subject) return;
 
-      if (!activeDate && first && /\]\(https?:\/\//i.test(first)) {
-        const details = combineScheduleCells(cells);
-        if (details.subject) {
-          firstDayRows.push({
-            lessonNumber: 1,
-            subject: details.subject,
-            room: details.room,
-            teacher: details.teacher,
-            journalUrl: details.journalUrl
-          });
-        }
+      if (activeDate) {
+        items.push({
+          date: activeDate,
+          lessonNumber: number,
+          time: '',
+          subject: details.subject,
+          room: details.room,
+          teacher: details.teacher,
+          journalUrl: details.journalUrl,
+          group: ''
+        });
+        dates.add(activeDate);
+      } else {
+        firstDayRows.push({
+          lessonNumber: number,
+          subject: details.subject,
+          room: details.room,
+          teacher: details.teacher,
+          journalUrl: details.journalUrl
+        });
       }
     });
 
@@ -479,13 +486,12 @@
     const lines = String(source || '')
       .replace(/\r/g, '')
       .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
+      .filter((line) => line.trim().length > 0);
 
     const splitCells = (line) => {
       if (line.includes('\t')) return line.split('\t').map((cell) => cell.trim());
-      if (line.startsWith('|')) return splitMarkdownRow(line) || [];
-      return line.split(/ {2,}/).map((cell) => cell.trim());
+      if (line.trimStart().startsWith('|')) return splitMarkdownRow(line.trim()) || [];
+      return line.trim().split(/ {2,}/).map((cell) => cell.trim());
     };
 
     const normalizeHeader = (value) => String(value || '')
@@ -778,7 +784,7 @@
           return {
             id: previous ? previous.id : 'college_' + date.replace(/-/g, '') + '_' + item.lessonNumber,
             scheduleId: null,
-            collegeScheduleId: date + '_' + item.lessonNumber + '_1',
+            collegeScheduleId: date + '_' + item.lessonNumber,
             lessonNumber: item.lessonNumber,
             title: item.subject,
             time: item.time || '',
