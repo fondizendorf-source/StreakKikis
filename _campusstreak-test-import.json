@@ -1,0 +1,50 @@
+{
+  "app": "CampusStreak",
+  "version": 1,
+  "exportedAt": "2026-11-30T12:19:37.051Z",
+  "profile": {
+    "nick": "Аня",
+    "avatar": "🦊"
+  },
+  "schedule": [
+    {
+      "id": "schedule_mx38gh7a5vvp5w",
+      "subject": "Высшая математика",
+      "dayOfWeek": 0,
+      "time": "09:00",
+      "room": ""
+    }
+  ],
+  "days": {
+    "2026-11-30": [
+      {
+        "id": "lesson_mx38gh7bv13tqx",
+        "scheduleId": "schedule_mx38gh7a5vvp5w",
+        "title": "Высшая математика",
+        "time": "09:00",
+        "room": "",
+        "attended": true,
+        "markedAt": "2026-11-30T12:18:02.238Z",
+        "note": "Подготовить задачи 12–18",
+        "custom": false
+      }
+    ]
+  },
+  "homework": [
+    {
+      "id": "homework_mx38i4ldxwzuer",
+      "subject": "Высшая математика",
+      "text": "Сделать конспект по пределам",
+      "deadline": "2026-12-01",
+      "priority": "medium",
+      "done": true,
+      "doneAt": "2026-11-30T12:18:34.473Z"
+    }
+  ],
+  "achievements": [
+    "first-class",
+    "homework-first",
+    "on-time",
+    "clean-list"
+  ]
+}

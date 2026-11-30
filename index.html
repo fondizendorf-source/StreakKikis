@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a0c10">
+  <meta name="description" content="CampusStreak — личный трекер посещаемости, домашки и дедлайнов. Не прогуливай, копи стрик.">
+  <title>CampusStreak — не прогуливай, копи стрик</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5v-17Z"/><path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H20M9 7h7M9 11h5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5.5-8 12-8 12S4 15.5 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4.4 0 7-2.8 7-6.4 0-2.8-1.6-5.1-4-7.1.1 1.7-.6 3-1.7 3.4.3-3.7-1.7-6.7-4.3-8.9.2 3.8-4 5.7-4 11.8C5 18.9 7.8 22 12 22Z"/><path d="M9.5 17.4c0-1.7 1.4-3.1 2.5-4.4.2 1.7 2 2.7 2 4.5a2.3 2.3 0 0 1-4.5-.1Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 21h16"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5 4 16.5Z"/><path d="m13.5 7 3.5 3.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h14v18H5z"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  </svg>
+
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-flame"></use></svg></div>
+        <div class="brand-copy">
+          <span class="brand-name">Campus<span>Streak</span></span>
+          <span class="brand-caption">личный трекер</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Основная навигация">
+        <button class="nav-link is-active" type="button" data-screen="today">
+          <svg class="icon"><use href="#i-sun"></use></svg><span>Сегодня</span>
+        </button>
+        <button class="nav-link" type="button" data-screen="schedule">
+          <svg class="icon"><use href="#i-calendar"></use></svg><span>Расписание</span>
+        </button>
+        <button class="nav-link" type="button" data-screen="homework">
+          <svg class="icon"><use href="#i-book"></use></svg><span>Домашка</span>
+        </button>
+        <button class="nav-link" type="button" data-screen="stats">
+          <svg class="icon"><use href="#i-chart"></use></svg><span>Статистика</span>
+        </button>
+        <button class="nav-link" type="button" data-screen="achievements">
+          <svg class="icon"><use href="#i-trophy"></use></svg><span>Достижения</span>
+        </button>
+        <button class="nav-link" type="button" data-screen="profile">
+          <svg class="icon"><use href="#i-user"></use></svg><span>Профиль</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="storage-pill"><span class="storage-dot"></span>Данные только в этом браузере</div>
+        <p>Твой личный трекер. Без контроля, облака и слежки.</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="page-heading">
+          <p class="eyebrow" id="pageEyebrow">Мой день</p>
+          <h1 id="pageTitle">Сегодня</h1>
+        </div>
+        <button class="profile-chip" type="button" data-screen="profile" aria-label="Открыть профиль">
+          <span class="profile-chip-avatar" id="topProfileAvatar">🎓</span>
+          <span class="profile-chip-copy">
+            <small>Мой профиль</small>
+            <strong id="topProfileNick">Студент</strong>
+          </span>
+          <svg class="icon profile-chip-arrow"><use href="#i-arrow"></use></svg>
+        </button>
+      </header>
+
+      <div class="content">
+
+        <!-- СЕГОДНЯ -->
+        <section class="screen is-active" id="screen-today" data-screen-panel="today" aria-labelledby="pageTitle">
+          <div class="hero-today">
+            <div class="hero-glow" aria-hidden="true"></div>
+            <div class="hero-copy">
+              <div class="hero-date"><span class="live-dot"></span><span id="todayDateLabel">Сегодня</span></div>
+              <h2 class="hero-title">
+                <span class="hero-brand">CampusStreak</span> <span class="hero-dash">—</span><br>
+                не прогуливай, <span class="text-accent">копи стрик.</span>
+              </h2>
+              <p class="hero-lead">Привет, <strong id="heroNick">Студент</strong>. Отмечай пары, закрывай дедлайны и собирай свою личную серию.</p>
+              <p class="personal-note">
+                <svg class="icon"><use href="#i-info"></use></svg>
+                <span>Это твой личный трекер для самоотслеживания, а не система контроля.</span>
+              </p>
+            </div>
+            <div class="streak-card">
+              <div class="streak-top">
+                <span class="streak-flame"><svg class="icon"><use href="#i-flame"></use></svg></span>
+                <span class="streak-live"><span class="live-dot"></span>стрик</span>
+              </div>
+              <span class="streak-label">Сейчас подряд</span>
+              <div class="streak-value"><span id="todayStreak">0</span> <small id="todayStreakWord">дней</small></div>
+              <p class="streak-caption">без единого пропуска</p>
+              <div class="streak-week" id="streakWeekDots" aria-label="Отметки на этой неделе"></div>
+            </div>
+          </div>
+
+          <div class="quick-stats">
+            <article class="quick-stat">
+              <span class="quick-stat-icon quick-stat-icon-green"><svg class="icon"><use href="#i-check"></use></svg></span>
+              <div><span class="quick-stat-label">Посещаемость</span><strong id="quickWeekAttendance">0%</strong><small id="quickWeekCaption">на этой неделе</small></div>
+            </article>
+            <article class="quick-stat">
+              <span class="quick-stat-icon quick-stat-icon-violet"><svg class="icon"><use href="#i-book"></use></svg></span>
+              <div><span class="quick-stat-label">Домашка закрыта</span><strong id="quickHomework">0%</strong><small id="quickHomeworkCaption">всего заданий: 0</small></div>
+            </article>
+            <article class="quick-stat">
+              <span class="quick-stat-icon quick-stat-icon-amber"><svg class="icon"><use href="#i-clock"></use></svg></span>
+              <div><span class="quick-stat-label">Активные дедлайны</span><strong id="quickActiveDeadlines">0</strong><small id="quickActiveCaption">всё под контролем</small></div>
+            </article>
+          </div>
+
+          <div id="deadlineBanner"></div>
+
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">План на день</p>
+              <div class="section-title-row">
+                <h3>Пары на сегодня</h3>
+                <span class="count-pill" id="todayCount">0</span>
+              </div>
+            </div>
+            <button class="btn btn-secondary" type="button" data-open-oneoff>
+              <svg class="icon"><use href="#i-plus"></use></svg>Разовая пара
+            </button>
+          </div>
+          <div class="lesson-list" id="todayList"></div>
+        </section>
+
+        <!-- РАСПИСАНИЕ -->
+        <section class="screen" id="screen-schedule" data-screen-panel="schedule" hidden>
+          <div class="screen-intro">
+            <div>
+              <p class="eyebrow">Твоя неделя</p>
+              <h2>Собери свою неделю</h2>
+              <p>Добавь пары один раз — экран «Сегодня» будет собираться автоматически.</p>
+            </div>
+            <button class="btn btn-primary" type="button" data-open-schedule>
+              <svg class="icon"><use href="#i-plus"></use></svg>Добавить пару
+            </button>
+          </div>
+          <div class="schedule-summary">
+            <span class="summary-chip"><svg class="icon"><use href="#i-calendar"></use></svg><span id="scheduleSummary">0 пар в неделю</span></span>
+            <span class="summary-note"><span class="legend-dot"></span>Сегодняшний день подсвечен</span>
+          </div>
+          <div class="week-grid" id="weekGrid"></div>
+        </section>
+
+        <!-- ДОМАШКА -->
+        <section class="screen" id="screen-homework" data-screen-panel="homework" hidden>
+          <div class="screen-intro">
+            <div>
+              <p class="eyebrow">Всё по полочкам</p>
+              <h2>Ничего не забыть</h2>
+              <p>Записывай задания, следи за сроками и закрывай их без паники.</p>
+            </div>
+            <button class="btn btn-primary" type="button" data-add-homework>
+              <svg class="icon"><use href="#i-plus"></use></svg>Добавить задание
+            </button>
+          </div>
+          <div class="homework-toolbar">
+            <div class="segmented" role="tablist" aria-label="Фильтр домашних заданий">
+              <button class="filter-btn is-active" type="button" role="tab" aria-selected="true" data-filter-homework="all">Все <span class="filter-count" data-count="all">0</span></button>
+              <button class="filter-btn" type="button" role="tab" aria-selected="false" data-filter-homework="active">Активные <span class="filter-count" data-count="active">0</span></button>
+              <button class="filter-btn" type="button" role="tab" aria-selected="false" data-filter-homework="done">Выполненные <span class="filter-count" data-count="done">0</span></button>
+            </div>
+            <span class="toolbar-hint" id="homeworkHint">Все задания под рукой</span>
+          </div>
+          <div class="task-list" id="homeworkList"></div>
+        </section>
+
+        <!-- СТАТИСТИКА -->
+        <section class="screen" id="screen-stats" data-screen-panel="stats" hidden>
+          <div class="screen-intro">
+            <div>
+              <p class="eyebrow">Твой прогресс</p>
+              <h2>Прогресс в цифрах</h2>
+              <p>Честная картина без давления: только цифры, которые мотивируют.</p>
+            </div>
+            <span class="date-badge" id="statsDate"></span>
+          </div>
+
+          <div class="stats-hero">
+            <div class="progress-ring" id="overallRing" style="--progress: 0">
+              <div class="progress-ring-inner">
+                <strong id="overallValue">0<span>%</span></strong>
+                <small>общий прогресс</small>
+              </div>
+            </div>
+            <div class="stats-hero-copy">
+              <p class="eyebrow">Большая картина</p>
+              <h3 id="overallMessage">Всё только начинается</h3>
+              <p id="overallDescription">Отметь пару и добавь домашку — прогресс начнёт собираться сам.</p>
+              <div class="progress-lines">
+                <div class="progress-line">
+                  <div class="progress-line-head"><span>Посещаемость</span><strong id="progressAttendanceValue">0%</strong></div>
+                  <div class="progress-track"><span id="progressAttendanceBar" style="width:0%"></span></div>
+                </div>
+                <div class="progress-line">
+                  <div class="progress-line-head"><span>Домашние задания</span><strong id="progressHomeworkValue">0%</strong></div>
+                  <div class="progress-track progress-track-violet"><span id="progressHomeworkBar" style="width:0%"></span></div>
+                </div>
+                <div class="progress-line">
+                  <div class="progress-line-head"><span>Достижения</span><strong id="progressAchievementsValue">0/12</strong></div>
+                  <div class="progress-track progress-track-amber"><span id="progressAchievementsBar" style="width:0%"></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stat-grid">
+            <article class="stat-card">
+              <span class="stat-icon stat-icon-flame"><svg class="icon"><use href="#i-flame"></use></svg></span>
+              <span class="stat-label">Стрик</span>
+              <strong class="stat-value" id="statStreak">0</strong>
+              <span class="stat-caption" id="statStreakCaption">дней подряд</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-icon stat-icon-green"><svg class="icon"><use href="#i-check"></use></svg></span>
+              <span class="stat-label">За неделю</span>
+              <strong class="stat-value" id="statAttendanceWeek">0%</strong>
+              <span class="stat-caption" id="statAttendanceWeekCaption">0 из 0 пар</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-icon stat-icon-cyan"><svg class="icon"><use href="#i-target"></use></svg></span>
+              <span class="stat-label">За всё время</span>
+              <strong class="stat-value" id="statAttendanceAll">0%</strong>
+              <span class="stat-caption" id="statAttendanceAllCaption">0 из 0 пар</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-icon stat-icon-violet"><svg class="icon"><use href="#i-book"></use></svg></span>
+              <span class="stat-label">Домашка</span>
+              <strong class="stat-value" id="statHomework">0%</strong>
+              <span class="stat-caption" id="statHomeworkCaption">0 из 0 заданий</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-icon stat-icon-amber"><svg class="icon"><use href="#i-clock"></use></svg></span>
+              <span class="stat-label">Активные дедлайны</span>
+              <strong class="stat-value" id="statActiveDeadlines">0</strong>
+              <span class="stat-caption" id="statActiveCaption">невыполненных заданий</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-icon stat-icon-trophy"><svg class="icon"><use href="#i-trophy"></use></svg></span>
+              <span class="stat-label">Достижения</span>
+              <strong class="stat-value" id="statAchievements">0/12</strong>
+              <span class="stat-caption">собрано бейджей</span>
+            </article>
+          </div>
+
+          <div class="panel day-summary-panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Сводка по дням</p>
+                <h3>Последние 7 дней</h3>
+              </div>
+              <div class="chart-legend">
+                <span><i class="legend-swatch swatch-green"></i>все были</span>
+                <span><i class="legend-swatch swatch-amber"></i>есть пропуск</span>
+                <span><i class="legend-swatch swatch-empty"></i>без отметок</span>
+              </div>
+            </div>
+            <div class="week-chart" id="weekChart"></div>
+            <p class="chart-note">День без отмеченных пар не рвёт стрик, но и не добавляет день к серии.</p>
+          </div>
+        </section>
+
+        <!-- ДОСТИЖЕНИЯ -->
+        <section class="screen" id="screen-achievements" data-screen-panel="achievements" hidden>
+          <div class="screen-intro">
+            <div>
+              <p class="eyebrow">Коллекция</p>
+              <h2>Коллекция побед</h2>
+              <p>Маленькие награды за реальные шаги. Открываются автоматически — ничего покупать не нужно.</p>
+            </div>
+            <span class="big-count" id="achievementsCountPill">0 / 12</span>
+          </div>
+          <div class="achievements-progress">
+            <div class="achievements-progress-head">
+              <span>Собрано бейджей</span>
+              <strong id="achievementsSummary">0 из 12</strong>
+            </div>
+            <div class="progress-track progress-track-amber"><span id="achievementsBar" style="width:0%"></span></div>
+          </div>
+          <div class="achievement-grid" id="achievementGrid"></div>
+        </section>
+
+        <!-- ПРОФИЛЬ -->
+        <section class="screen" id="screen-profile" data-screen-panel="profile" hidden>
+          <div class="screen-intro">
+            <div>
+              <p class="eyebrow">Настройки</p>
+              <h2>Твой вайб</h2>
+              <p>Настрой себе вайб и сохрани прогресс в JSON — на всякий случай.</p>
+            </div>
+          </div>
+
+          <div class="profile-grid">
+            <section class="panel profile-card">
+              <div class="profile-head">
+                <div class="avatar-large" id="profileBigAvatar">🎓</div>
+                <div class="profile-head-copy">
+                  <span class="profile-label">Студент CampusStreak</span>
+                  <h3 id="profileNickDisplay">Студент</h3>
+                  <p>Стрик — это про тебя, а не про отчёт для кого-то.</p>
+                </div>
+              </div>
+
+              <form class="profile-form" id="profileForm">
+                <label class="field">
+                  <span>Никнейм</span>
+                  <div class="inline-field">
+                    <input type="text" id="profileNickInput" maxlength="24" autocomplete="nickname" placeholder="Как тебя называть?">
+                    <button class="btn btn-secondary" type="submit">Сохранить</button>
+                  </div>
+                </label>
+              </form>
+
+              <div class="avatar-block">
+                <span class="field-label">Аватар-эмодзи</span>
+                <div class="avatar-picker" id="avatarPicker"></div>
+              </div>
+            </section>
+
+            <section class="panel progress-card">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Прогресс</p>
+                  <h3>Общий результат</h3>
+                </div>
+                <svg class="icon panel-head-icon"><use href="#i-chart"></use></svg>
+              </div>
+              <div class="mini-ring-row">
+                <div class="progress-ring progress-ring-small" id="profileRing" style="--progress: 0">
+                  <div class="progress-ring-inner">
+                    <strong id="profileOverall">0<span>%</span></strong>
+                  </div>
+                </div>
+                <p>Среднее из посещаемости, закрытой домашки и коллекции достижений.</p>
+              </div>
+              <div class="profile-metrics">
+                <div><span>Стрик</span><strong id="profileStreak">0</strong></div>
+                <div><span>Посещаемость</span><strong id="profileAttendance">0%</strong></div>
+                <div><span>Домашка</span><strong id="profileHomework">0%</strong></div>
+              </div>
+            </section>
+
+            <section class="panel achievements-mini">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Коллекция</p>
+                  <h3>Полученные ачивки</h3>
+                </div>
+                <span class="count-pill" id="profileAchievementsCount">0</span>
+              </div>
+              <div class="earned-achievements" id="profileAchievementsList"></div>
+            </section>
+
+            <section class="panel data-card">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Данные</p>
+                  <h3>Бэкап и перенос</h3>
+                </div>
+                <svg class="icon panel-head-icon"><use href="#i-download"></use></svg>
+              </div>
+              <p class="panel-description">Всё хранится в localStorage этого браузера. Экспорт в JSON защитит прогресс от случайной очистки данных или смены устройства.</p>
+              <div class="data-actions">
+                <button class="btn btn-primary" type="button" data-export>
+                  <svg class="icon"><use href="#i-download"></use></svg>Экспорт в JSON
+                </button>
+                <button class="btn btn-secondary" type="button" data-import-trigger>
+                  <svg class="icon"><use href="#i-upload"></use></svg>Импорт из JSON
+                </button>
+                <input type="file" id="importFile" accept=".json,application/json" hidden>
+              </div>
+              <div class="data-foot">
+                <span><svg class="icon"><use href="#i-info"></use></svg>Данные не уходят на сервер</span>
+                <button class="danger-link" type="button" data-reset>Сбросить всё</button>
+              </div>
+            </section>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Мобильная навигация">
+    <button class="bottom-nav-link is-active" type="button" data-screen="today">
+      <svg class="icon"><use href="#i-sun"></use></svg><span>Сегодня</span>
+    </button>
+    <button class="bottom-nav-link" type="button" data-screen="schedule">
+      <svg class="icon"><use href="#i-calendar"></use></svg><span>Расписание</span>
+    </button>
+    <button class="bottom-nav-link" type="button" data-screen="homework">
+      <svg class="icon"><use href="#i-book"></use></svg><span>Домашка</span>
+    </button>
+    <button class="bottom-nav-link" type="button" data-screen="stats">
+      <svg class="icon"><use href="#i-chart"></use></svg><span>Статистика</span>
+    </button>
+    <button class="bottom-nav-link" type="button" data-screen="achievements">
+      <svg class="icon"><use href="#i-trophy"></use></svg><span>Ачивки</span>
+    </button>
+    <button class="bottom-nav-link" type="button" data-screen="profile">
+      <svg class="icon"><use href="#i-user"></use></svg><span>Профиль</span>
+    </button>
+  </nav>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Форма пары в расписании -->
+  <dialog class="dialog" id="scheduleDialog" aria-labelledby="scheduleDialogTitle">
+    <form class="dialog-form" id="scheduleForm">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">Недельное расписание</p>
+          <h2 id="scheduleDialogTitle">Добавить пару</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Закрыть">
+          <svg class="icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <input type="hidden" id="schedId">
+        <label class="field">
+          <span>Предмет</span>
+          <input type="text" id="schedSubject" maxlength="60" placeholder="Например, высшая математика" required autocomplete="off">
+        </label>
+        <div class="form-row">
+          <label class="field">
+            <span>День недели</span>
+            <select id="schedDay" required>
+              <option value="0">Понедельник</option>
+              <option value="1">Вторник</option>
+              <option value="2">Среда</option>
+              <option value="3">Четверг</option>
+              <option value="4">Пятница</option>
+              <option value="5">Суббота</option>
+              <option value="6">Воскресенье</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Время</span>
+            <input type="time" id="schedTime" required>
+          </label>
+        </div>
+        <label class="field">
+          <span>Аудитория <em>(необязательно)</em></span>
+          <input type="text" id="schedRoom" maxlength="24" placeholder="Например, 312" autocomplete="off">
+        </label>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" type="button" data-close-dialog>Отмена</button>
+        <button class="btn btn-primary" type="submit">Сохранить пару</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Разовая пара -->
+  <dialog class="dialog" id="oneoffDialog" aria-labelledby="oneoffDialogTitle">
+    <form class="dialog-form" id="oneoffForm">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">Только на сегодня</p>
+          <h2 id="oneoffDialogTitle">Разовая пара</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Закрыть">
+          <svg class="icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <label class="field">
+          <span>Предмет</span>
+          <input type="text" id="oneoffSubject" maxlength="60" placeholder="Например, консультация" required autocomplete="off">
+        </label>
+        <div class="form-row">
+          <label class="field">
+            <span>Время</span>
+            <input type="time" id="oneoffTime" required>
+          </label>
+          <label class="field">
+            <span>Аудитория <em>(необязательно)</em></span>
+            <input type="text" id="oneoffRoom" maxlength="24" placeholder="Например, 204" autocomplete="off">
+          </label>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" type="button" data-close-dialog>Отмена</button>
+        <button class="btn btn-primary" type="submit">Добавить на сегодня</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Домашнее задание -->
+  <dialog class="dialog" id="homeworkDialog" aria-labelledby="homeworkDialogTitle">
+    <form class="dialog-form" id="homeworkForm">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">Новое задание</p>
+          <h2 id="homeworkDialogTitle">Добавить домашку</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Закрыть">
+          <svg class="icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <input type="hidden" id="hwId">
+        <label class="field">
+          <span>Предмет</span>
+          <input type="text" id="hwSubject" maxlength="60" list="subjectSuggestions" placeholder="Выбери из расписания или введи свой" required autocomplete="off">
+          <datalist id="subjectSuggestions"></datalist>
+        </label>
+        <label class="field">
+          <span>Что задали</span>
+          <textarea id="hwText" rows="3" maxlength="300" placeholder="Например: задачи 12–18, подготовить конспект" required></textarea>
+        </label>
+        <div class="form-row">
+          <label class="field">
+            <span>Дедлайн</span>
+            <input type="date" id="hwDeadline" required>
+          </label>
+          <label class="field">
+            <span>Приоритет</span>
+            <select id="hwPriority">
+              <option value="high">Высокий</option>
+              <option value="medium" selected>Средний</option>
+              <option value="low">Низкий</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" type="button" data-close-dialog>Отмена</button>
+        <button class="btn btn-primary" type="submit">Сохранить задание</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="script.js" defer></script>
+</body>
+</html>
