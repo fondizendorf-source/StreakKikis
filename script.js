@@ -137,6 +137,102 @@ const ACHIEVEMENTS = [
     icon: '🧹',
     name: 'Чистый список',
     condition: '0 активных заданий при наличии выполненных.'
+  },
+  {
+    id: 'streak-3',
+    icon: '🌱',
+    name: 'Три в ряд',
+    condition: '3 дня подряд без пропусков.'
+  },
+  {
+    id: 'streak-20',
+    icon: '🌟',
+    name: 'Двадцать дней в ритме',
+    condition: '20 дней подряд без пропусков.'
+  },
+  {
+    id: 'streak-30',
+    icon: '🏆',
+    name: 'Месяц в ритме',
+    condition: '30 дней подряд без пропусков.'
+  },
+  {
+    id: 'attendance-5',
+    icon: '👣',
+    name: 'Первые пять',
+    condition: 'Посетить 5 пар.'
+  },
+  {
+    id: 'attendance-25',
+    icon: '🎖️',
+    name: '25 посещений',
+    condition: 'Посетить 25 пар.'
+  },
+  {
+    id: 'attendance-50',
+    icon: '🥇',
+    name: 'Полсотни пар',
+    condition: 'Посетить 50 пар.'
+  },
+  {
+    id: 'week-five-days',
+    icon: '🗓️',
+    name: 'Неделя на ходу',
+    condition: 'Посетить пары в 5 разных дней одной недели.'
+  },
+  {
+    id: 'week-10-sessions',
+    icon: '🚀',
+    name: 'Учебный марафон',
+    condition: 'Посетить 10 пар за одну неделю.'
+  },
+  {
+    id: 'subject-10',
+    icon: '🔎',
+    name: 'Любознательный',
+    condition: 'Посетить занятия по 10 разным предметам.'
+  },
+  {
+    id: 'early-bird-3',
+    icon: '🌄',
+    name: 'Три ранних старта',
+    condition: 'Трижды отметить посещение до 9:00.'
+  },
+  {
+    id: 'homework-3',
+    icon: '✍️',
+    name: 'Маленькая победа',
+    condition: 'Выполнить 3 домашних задания.'
+  },
+  {
+    id: 'homework-10',
+    icon: '📚',
+    name: 'Серия выполненных',
+    condition: 'Выполнить 10 домашних заданий.'
+  },
+  {
+    id: 'homework-20',
+    icon: '🧑‍🎓',
+    name: 'Мастер заданий',
+    condition: 'Выполнить 20 домашних заданий.'
+  },
+  {
+    id: 'planner-5',
+    icon: '📝',
+    name: 'Планировщик',
+    condition: 'Добавить в список 5 домашних заданий.'
+  },
+  {
+    id: 'perfect-day',
+    icon: '☀️',
+    name: 'День без пропусков',
+    condition: 'Отметить «Был» у всех пар одного дня (минимум 3 пары).'
+  },
+  {
+    id: 'study-balance',
+    icon: '⚖️',
+    name: 'Баланс в порядке',
+    condition: 'Посетить 10 пар и выполнить 3 домашних задания.'
   }
 ];
 
@@ -754,6 +850,24 @@ function getAchievementContext() {
     const completedKey = dateKey(new Date(task.doneAt));
     return calendarDiff(completedKey, task.deadline) >= 1;
   });
+  const weekAttendedSessions = attendedSessions.filter((entry) => weekKeySet.has(entry.dateKey));
+  const weekAttendanceDays = new Set(weekAttendedSessions.map((entry) => entry.dateKey)).size;
+  const uniqueSubjects = new Set(
+    attendedSessions.map((entry) => String(entry.title || '').trim().toLowerCase()).filter(Boolean)
+  );
+  const earlyBirdCount = attendedSessions.filter((entry) => {
+    if (!entry.markedAt) return false;
+    const markedDate = new Date(entry.markedAt);
+    return !Number.isNaN(markedDate.getTime()) && markedDate.getHours() < 9;
+  }).length;
+  const sessionsByDay = new Map();
+  markedSessions.forEach((entry) => {
+    if (!sessionsByDay.has(entry.dateKey)) sessionsByDay.set(entry.dateKey, []);
+    sessionsByDay.get(entry.dateKey).push(entry);
+  });
+  const hasPerfectDay = Array.from(sessionsByDay.values()).some((sessions) =>
+    sessions.length >= 3 && sessions.every((entry) => entry.attended === true)
+  );
 
   return {
     markedSessions,
@@ -766,7 +880,13 @@ function getAchievementContext() {
     doneCount: hw.done,
     activeCount: hw.active,
     totalHomework: hw.total,
-    onTimeCompletion
+    onTimeCompletion,
+    attendedCount: attendedSessions.length,
+    weekAttendedCount: weekAttendedSessions.length,
+    weekAttendanceDays,
+    uniqueSubjectCount: uniqueSubjects.size,
+    earlyBirdCount,
+    hasPerfectDay
   };
 }
 
@@ -800,6 +920,38 @@ function achievementIsMet(id, context) {
       return context.onTimeCompletion;
     case 'clean-list':
       return context.totalHomework > 0 && context.doneCount > 0 && context.activeCount === 0;
+    case 'streak-3':
+      return context.streak >= 3;
+    case 'streak-20':
+      return context.streak >= 20;
+    case 'streak-30':
+      return context.streak >= 30;
+    case 'attendance-5':
+      return context.attendedCount >= 5;
+    case 'attendance-25':
+      return context.attendedCount >= 25;
+    case 'attendance-50':
+      return context.attendedCount >= 50;
+    case 'week-five-days':
+      return context.weekAttendanceDays >= 5;
+    case 'week-10-sessions':
+      return context.weekAttendedCount >= 10;
+    case 'subject-10':
+      return context.uniqueSubjectCount >= 10;
+    case 'early-bird-3':
+      return context.earlyBirdCount >= 3;
+    case 'homework-3':
+      return context.doneCount >= 3;
+    case 'homework-10':
+      return context.doneCount >= 10;
+    case 'homework-20':
+      return context.doneCount >= 20;
+    case 'planner-5':
+      return context.totalHomework >= 5;
+    case 'perfect-day':
+      return context.hasPerfectDay;
+    case 'study-balance':
+      return context.attendedCount >= 10 && context.doneCount >= 3;
     default:
       return false;
   }
