@@ -297,6 +297,7 @@
     const items = [];
     const dates = new Set();
     const firstDayRows = [];
+    let inferredDateValue = '';
     let activeDate = '';
 
     rows.forEach((cells) => {
@@ -385,6 +386,7 @@
       const firstDate = Array.from(dates).sort()[0];
       const mondayCandidate = addDays(parseDateKey(firstDate), -1);
       const inferredDate = dateKey(mondayCandidate);
+      inferredDateValue = inferredDate;
 
       firstDayRows.forEach((entry) => {
         items.push({
@@ -406,7 +408,7 @@
     return {
       items: items,
       dates: Array.from(dates).sort(),
-      inferredDates: firstDayRows.length ? [dateKey(addDays(parseDateKey(Array.from(dates).sort()[0]), -1))] : []
+      inferredDates: inferredDateValue ? [inferredDateValue] : []
     };
   }
 
