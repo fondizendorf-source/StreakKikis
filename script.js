@@ -1142,6 +1142,14 @@ function showToast({ icon = '✨', title = '', text = '', type = 'info', duratio
     stack.firstElementChild.remove();
   }
 
+  if (!stack.querySelector('.toast-achievement')) {
+    stack.classList.remove('has-achievement');
+  }
+  if (type === 'achievement') {
+    stack.classList.add('has-achievement');
+  }
+
+  const visibleDuration = type === 'achievement' ? 9000 : duration;
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
   toast.innerHTML = `
@@ -1160,8 +1168,13 @@ function showToast({ icon = '✨', title = '', text = '', type = 'info', duratio
   window.setTimeout(() => {
     toast.classList.remove('is-visible');
     toast.classList.add('is-leaving');
-    window.setTimeout(() => toast.remove(), 260);
-  }, duration);
+    window.setTimeout(() => {
+      toast.remove();
+      if (!stack.querySelector('.toast-achievement')) {
+        stack.classList.remove('has-achievement');
+      }
+    }, 260);
+  }, visibleDuration);
 }
 
 /* ---------- навигация и общие элементы ---------- */
