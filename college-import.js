@@ -7,7 +7,6 @@
  */
 
 (() => {
-  const PROXY_STORAGE_KEY = 'campusstreak.collegeScheduleProxy';
   let pendingCollegeImport = null;
 
   const get = (selector) => document.querySelector(selector);
@@ -584,41 +583,79 @@
     setMessage('Готово: расписание первой подгруппы сохранено. Остальные данные CampusStreak не изменились.', 'success');
   }
 
-  async function loadByUrl() {
-    const url = String(get('#collegeScheduleUrl')?.value || '').trim();
-    if (!url) {
-      setMessage('Сначала вставь ссылку на страницу расписания.', 'error');
-      return;
+  function makeBookmarklet() {
+    const appUrl = location.origin + location.pathname + location.search;
+    const source = "(async()=>{try{" +
+      "const html=document.documentElement.outerHTML;" +
+      "if(html.length>2097152)throw new Error('Страница больше 2 МБ.');" +
+      "if(!window.CompressionStream)throw new Error('Браузер не поддерживает сжатие для закладки.');" +
+      "const stream=new Blob([html]).stream().pipeThrough(new CompressionStream('gzip'));" +
+      "const buffer=await new Response(stream).arrayBuffer();" +
+      "const bytes=new Uint8Array(buffer);let binary='';" +
+      "for(let i=0;i<bytes.length;i+=32768){binary+=String.fromCharCode(...bytes.subarray(i,i+32768));}" +
+      "const packed=btoa(binary);" +
+      "location.href=" + JSON.stringify(appUrl) + "+'#college-import-gzip='+encodeURIComponent(packed);" +
+      "}catch(error){alert('CampusStreak: '+(error&&error.message?error.message:'Не удалось обработать страницу.'));}})()";
+    return 'javascript:' + source;
+  }
+
+  async function copyBookmarklet() {
+    const output = get('#collegeBookmarkletOutput');
+    const code = makeBookmarklet();
+    if (output) {
+      output.value = code;
+      output.hidden = false;
     }
+
     try {
-      const parsedUrl = new URL(url);
-      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') throw new Error('Нужна HTTP- или HTTPS-ссылка.');
-
-      const proxy = String(get('#collegeScheduleProxy')?.value || '').trim().replace(/\/+$/, '');
-      if (!proxy) {
-        window.open(url, '_blank', 'noopener,noreferrer');
-        setMessage('Страница открыта в новой вкладке. Для автоматической загрузки по ссылке настрой прокси по инструкции college-proxy-setup.md. Пока скопируй таблицу и вставь её в поле ниже.', 'error');
-        return;
+      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+        throw new Error('clipboard unavailable');
       }
+      await navigator.clipboard.writeText(code);
+      setMessage('Код закладки скопирован. Создай закладку в браузере и вставь код в её поле «Адрес». Затем открой страницу колледжа и нажми эту закладку.', 'success');
+    } catch (error) {
+      if (output) {
+        output.focus();
+        output.select();
+      }
+      setMessage('Не получилось скопировать автоматически. Код показан ниже: выдели его и скопируй вручную.', 'error');
+    }
+  }
 
-      localStorage.setItem(PROXY_STORAGE_KEY, proxy);
-      const response = await fetch(proxy + '/?url=' + encodeURIComponent(url), {
-        method: 'GET',
-        headers: { Accept: 'text/html' }
-      });
-      if (!response.ok) throw new Error('Прокси вернул HTTP ' + response.status + '.');
-      const html = await response.text();
-      if (html.length > 2 * 1024 * 1024) throw new Error('Страница больше 2 МБ — импорт остановлен.');
+  async function importBookmarkletPayload() {
+    const params = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const packed = params.get('college-import-gzip');
+    if (!packed) return;
+
+    try {
+      if (!window.DecompressionStream) {
+        throw new Error('Браузер не поддерживает распаковку данных из закладки.');
+      }
+      const binary = atob(packed);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const html = await new Response(stream).text();
+      if (html.length > 2 * 1024 * 1024) throw new Error('Переданная страница больше 2 МБ.');
 
       const parsed = parseSource(html);
-      const textarea = get('#collegeScheduleInput');
-      if (textarea) textarea.value = html;
       setPending(parsed);
       renderPreview(parsed);
-      setMessage('Страница загружена. Найдено ' + parsed.items.length + ' пар первой подгруппы. Проверь и сохрани расписание.', 'success');
+      setMessage(
+        'Страница колледжа обработана. Найдено ' + parsed.items.length +
+        ' пар первой подгруппы. Проверь даты и предметы, затем нажми «Сохранить расписание».',
+        'success'
+      );
     } catch (error) {
       setPending(null);
-      setMessage((error.message || 'Не удалось загрузить страницу.') + ' Проверь адрес страницы и прокси либо вставь скопированную таблицу.', 'error');
+      setMessage(
+        (error && error.message ? error.message : 'Не удалось обработать страницу колледжа.') +
+        ' Можно вставить скопированную таблицу в поле ниже.',
+        'error'
+      );
+    } finally {
+      history.replaceState(null, '', location.pathname + location.search);
     }
   }
 
@@ -703,29 +740,20 @@
     });
   };
 
-  document.addEventListener('DOMContentLoaded', () => {
-    const proxyInput = get('#collegeScheduleProxy');
-    if (proxyInput) {
-      try {
-        proxyInput.value = localStorage.getItem(PROXY_STORAGE_KEY) || '';
-      } catch {
-        proxyInput.value = '';
-      }
-    }
-  }, { once: true });
-
   document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
+    if (target.closest('[data-copy-college-bookmarklet]')) {
+      copyBookmarklet();
+      return;
+    }
     if (target.closest('[data-preview-college-schedule]')) {
       previewSchedule();
       return;
     }
     if (target.closest('[data-apply-college-schedule]')) {
       applySchedule();
-      return;
     }
-    if (target.closest('[data-load-college-url]')) loadByUrl();
   });
 
   document.addEventListener('input', (event) => {
@@ -739,11 +767,14 @@
 
   // script.js загружается раньше этого файла и успевает выполнить init().
   // Повторно отрисовываем экран уже с поддержкой импортированных дат.
+  const bootCollegeImporter = async () => {
+    if (typeof renderAll === 'function') renderAll();
+    await importBookmarkletPayload();
+  };
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      if (typeof renderAll === 'function') renderAll();
-    }, { once: true });
-  } else if (typeof renderAll === 'function') {
-    renderAll();
+    document.addEventListener('DOMContentLoaded', bootCollegeImporter, { once: true });
+  } else {
+    bootCollegeImporter();
   }
 })();
