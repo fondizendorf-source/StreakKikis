@@ -150,8 +150,27 @@
     const pageText = doc.body ? doc.body.textContent : '';
     const year = guessYear(pageText);
 
+    const pairNumber = (value) => {
+      const match = String(value || '').replace(/\\u00a0/g, ' ').trim()
+        .match(/^(?:№|#)?\\s*(\\d{1,2})(?:\\s*(?:пара|занятие))?[.)]?\\s*$/i);
+      if (!match) return null;
+      const number = Number(match[1]);
+      return number >= 1 && number <= 20 ? number : null;
+    };
+
+    const isFirstSubgroupHeader = (value) => {
+      const label = String(value || '').toLowerCase().replace(/ё/g, 'е').replace(/\\s+/g, ' ').trim();
+      return label === '1' ||
+        /(?:^|\\s)(?:1(?:\\s*[-–]?\\s*я)?|первая)\\s*(?:подгрупп\\w*|групп\\w*)/.test(label) ||
+        /(?:подгрупп\\w*|групп\\w*)\\s*(?:№\\s*)?1(?:\\s|$)/.test(label) ||
+        /^1\\s*подгр\\.?$/.test(label);
+    };
+
     for (const table of tables) {
       const matrix = expandTable(table);
+      const width = Math.max(0, ...matrix.map((row) => row.length));
+      if (!matrix.length || width < 3) continue;
+
       let dayColumn = -1;
       let pairColumn = -1;
       let headerRow = -1;
@@ -159,10 +178,10 @@
       let lastHeaderRow = -1;
       let timeColumn = -1;
 
-      // Сначала пробуем штатную таблицу с явными заголовками.
-      for (let r = 0; r < Math.min(matrix.length, 10); r += 1) {
+      // Вариант 1: таблица содержит строку с явными заголовками.
+      for (let r = 0; r < Math.min(matrix.length, 12); r += 1) {
         const labels = (matrix[r] || []).map((cell) =>
-          cellText(cell).toLowerCase().replace(/\s+/g, ' ').trim()
+          cellText(cell).toLowerCase().replace(/\\s+/g, ' ').trim()
         );
         const day = labels.findIndex((label) => /день|дата/.test(label));
         const pair = labels.findIndex((label) => /пара|номер занятия|№/.test(label));
@@ -176,13 +195,11 @@
 
       if (headerRow >= 0) {
         lastHeaderRow = headerRow;
-        for (let r = headerRow; r < Math.min(matrix.length, headerRow + 6); r += 1) {
+        for (let r = headerRow; r < Math.min(matrix.length, headerRow + 9); r += 1) {
           const row = matrix[r] || [];
-          const column = row.findIndex((cell, index) => {
-            if (index <= pairColumn || !cell) return false;
-            const label = cellText(cell).toLowerCase().replace(/\s+/g, ' ').trim();
-            return /^(?:1|1-я|1 подгруппа|подгруппа 1|подгр\.?\s*1)$/.test(label);
-          });
+          const column = row.findIndex((cell, index) =>
+            index > pairColumn && cell && isFirstSubgroupHeader(cellText(cell))
+          );
           if (column >= 0) {
             subgroupColumn = column;
             lastHeaderRow = r;
@@ -192,59 +209,77 @@
         const headerLabels = matrix[headerRow] || [];
         timeColumn = headerLabels.findIndex((cell) => /время/i.test(cellText(cell)));
       } else {
-        // В некоторых версиях сайта заголовки таблицы в HTML отсутствуют.
-        // Тогда определяем столбец даты по значениям дат, номер пары —
-        // по коротким числам справа от него, а колонку 1-й подгруппы
-        // считаем следующей колонкой. Колонка 2-й подгруппы игнорируется.
-        const width = Math.max(0, ...matrix.map((row) => row.length));
-        for (let column = 0; column < width; column += 1) {
-          if (matrix.some((row) => dateFromText(cellText(row[column]), year))) {
-            dayColumn = column;
-            break;
-          }
-        }
-        if (dayColumn < 0) continue;
+        // Вариант 2: сайт может отдавать таблицу без строки заголовков.
+        // Выбираем столбец с наибольшим числом дат, а затем ближайший
+        // подходящий столбец с номерами пар (1, 2, 3... или «№ 1»).
+        const dateScores = Array(width).fill(0);
+        matrix.forEach((row) => row.forEach((cell, column) => {
+          if (dateFromText(cellText(cell), year)) dateScores[column] += 1;
+        }));
+        dayColumn = dateScores.reduce((best, score, column) =>
+          score > (dateScores[best] || 0) ? column : best, -1
+        );
+        if (dayColumn < 0 || dateScores[dayColumn] < 1) continue;
 
-        let bestPairCount = 0;
+        let bestPairScore = 0;
         for (let column = dayColumn + 1; column < width; column += 1) {
-          const count = matrix.reduce((sum, row) => {
-            const value = cellText(row[column]).replace(/\s+/g, '').trim();
-            return sum + (/^\d{1,2}$/.test(value) ? 1 : 0);
-          }, 0);
-          if (count > bestPairCount) {
-            bestPairCount = count;
+          const score = matrix.reduce((sum, row) =>
+            sum + (pairNumber(cellText(row[column])) ? 1 : 0), 0
+          );
+          if (score > bestPairScore) {
+            bestPairScore = score;
             pairColumn = column;
           }
         }
-        if (pairColumn < 0 || bestPairCount < 1) continue;
-        subgroupColumn = pairColumn + 1;
+        if (pairColumn < 0 || bestPairScore < 1) continue;
         lastHeaderRow = -1;
       }
 
-      if (dayColumn < 0 || pairColumn < 0 || subgroupColumn < 0) continue;
+      if (dayColumn < 0 || pairColumn < 0) continue;
+
+      // Самый надёжный признак предметной колонки — ссылка журнала занятий.
+      // Если их несколько, первая после номера пары относится к подгруппе 1.
+      if (subgroupColumn < 0) {
+        for (let column = pairColumn + 1; column < width; column += 1) {
+          const journalLinks = matrix.reduce((sum, row) => {
+            const cell = row[column];
+            if (!cell || typeof cell.querySelectorAll !== 'function') return sum;
+            return sum + all('a', cell).filter((anchor) =>
+              /журнал занятий/i.test(anchor.getAttribute('title') || '')
+            ).length;
+          }, 0);
+          if (journalLinks > 0) {
+            subgroupColumn = column;
+            break;
+          }
+        }
+      }
+
+      // Последний резервный вариант: первый столбец сразу после номера пары.
+      if (subgroupColumn < 0) subgroupColumn = pairColumn + 1;
+      if (subgroupColumn >= width) continue;
 
       const items = [];
       const dates = new Set();
-      const leadingDayItems = [];
       let activeDate = '';
+      const firstDataRow = Math.max(0, lastHeaderRow + 1);
 
-      for (let r = lastHeaderRow + 1; r < matrix.length; r += 1) {
+      for (let r = firstDataRow; r < matrix.length; r += 1) {
         const row = matrix[r] || [];
-        const dayText = cellText(row[dayColumn]);
-        const foundDate = dateFromText(dayText, year);
+        const dateText = cellText(row[dayColumn]) ||
+          row.slice(0, pairColumn).map(cellText).find((value) => dateFromText(value, year)) || '';
+        const foundDate = dateFromText(dateText, year);
         if (foundDate) activeDate = foundDate;
         if (!activeDate) continue;
-        dates.add(activeDate);
 
-        const pairText = cellText(row[pairColumn]).replace(/\s+/g, '').trim();
-        if (!/^\d{1,2}$/.test(pairText)) continue;
-        const number = Number(pairText);
-        if (number < 1 || number > 20) continue;
+        const number = pairNumber(cellText(row[pairColumn]));
+        if (!number) continue;
 
         const details = parseCell(row[subgroupColumn]);
         if (!details.subject) continue;
 
         const item = {
+          date: activeDate,
           lessonNumber: number,
           time: timeColumn >= 0 ? cleanTime(cellText(row[timeColumn])) : '',
           subject: details.subject,
@@ -255,28 +290,15 @@
           subgroup: 1
         };
 
-        if (!activeDate) {
-          leadingDayItems.push(item);
-          continue;
-        }
-
-        items.push({ ...item, date: activeDate });
-      }
-
-      let inferredDates = [];
-      if (leadingDayItems.length && dates.size) {
-        const firstKnownDate = Array.from(dates).sort()[0];
-        const inferredDate = dateKey(addDays(parseDateKey(firstKnownDate), -1));
-        leadingDayItems.forEach((item) => items.push({ ...item, date: inferredDate }));
-        dates.add(inferredDate);
-        inferredDates = [inferredDate];
+        items.push(item);
+        dates.add(activeDate);
       }
 
       if (items.length) {
         return {
-          items: items,
+          items,
           dates: Array.from(dates).sort(),
-          inferredDates: inferredDates
+          inferredDates: []
         };
       }
     }
@@ -537,7 +559,7 @@
     if (!parsed) parsed = parsePlainSchedule(value);
 
     if (!parsed || !parsed.items.length) {
-      throw new Error('Не найдены занятия первой подгруппы. Проверь, что вставлена полная таблица с колонками «День», «Пара», «1» и «2».');
+      throw new Error('Не удалось распознать таблицу колледжа. Убедись, что открыта именно страница расписания группы. Если закладка была создана раньше, удали её и создай заново из приложения.');
     }
 
     parsed.items.sort((a, b) => a.date.localeCompare(b.date) || a.lessonNumber - b.lessonNumber);
@@ -593,7 +615,14 @@
   function makeBookmarklet() {
     const appUrl = location.origin + location.pathname + location.search;
     const source = "(async()=>{try{" +
-      "const html=document.documentElement.outerHTML;" +
+      "const parts=[];const seen=new Set();" +
+      "const collect=(doc,depth)=>{if(!doc||depth>5||seen.has(doc))return;seen.add(doc);" +
+      "const body=doc.body?doc.body.innerHTML:(doc.documentElement?doc.documentElement.outerHTML:'');" +
+      "if(body)parts.push(body);" +
+      "Array.from(doc.querySelectorAll('iframe,frame')).forEach(frame=>{try{if(frame.contentDocument)collect(frame.contentDocument,depth+1);}catch(_){}});};" +
+      "collect(document,0);" +
+      "if(!parts.length)throw new Error('Не удалось прочитать содержимое страницы колледжа.');" +
+      "const html='<!doctype html><html><body>'+parts.join('\\\\n')+'</body></html>';" +
       "if(html.length>2097152)throw new Error('Страница больше 2 МБ.');" +
       "if(!window.CompressionStream)throw new Error('Браузер не поддерживает сжатие для закладки.');" +
       "const stream=new Blob([html]).stream().pipeThrough(new CompressionStream('gzip'));" +
