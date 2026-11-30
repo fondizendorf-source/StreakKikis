@@ -4213,3 +4213,72 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .college-import-guide-body .college-import-steps {
   margin: 0;
 }
+
+
+/* ---------- сворачиваемые шаги инструкции ---------- */
+.college-import-step {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+.college-step-summary {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  cursor: pointer;
+  list-style: none;
+}
+.college-step-summary::-webkit-details-marker {
+  display: none;
+}
+.college-step-summary::after {
+  content: "+";
+  color: var(--accent);
+  font-size: 19px;
+  line-height: 1;
+  text-align: center;
+}
+.college-import-step[open] .college-step-summary {
+  border-bottom: 1px solid var(--border);
+}
+.college-import-step[open] .college-step-summary::after {
+  content: "−";
+}
+.college-step-summary .college-step-content {
+  display: block;
+}
+.college-step-summary .college-step-content h4 {
+  margin: 0;
+}
+.college-step-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 13px 15px 15px 61px;
+}
+.college-step-body p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.college-step-body p strong {
+  color: var(--text-soft);
+}
+.college-step-body small {
+  color: var(--muted-2);
+  font-size: 10px;
+  line-height: 1.5;
+}
+@media (max-width: 560px) {
+  .college-step-summary {
+    grid-template-columns: 28px minmax(0, 1fr) 18px;
+    gap: 9px;
+    padding: 11px 12px;
+  }
+  .college-step-body {
+    padding: 11px 12px 13px 49px;
+  }
+}
