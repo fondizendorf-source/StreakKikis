@@ -40,11 +40,11 @@ export default {
     try {
       const upstream = await fetch(target.href, {
         method: "GET",
-        redirect: "follow",
+        redirect: "manual",
         headers: { "Accept": "text/html,*/*" }
       });
-      if (!upstream.ok) {
-        return new Response("College server returned HTTP " + upstream.status, { status: 502, headers: cors });
+      if (!upstream.ok || (upstream.status >= 300 && upstream.status < 400)) {
+        return new Response("College server returned HTTP " + upstream.status + " or redirected the request", { status: 502, headers: cors });
       }
 
       const body = await upstream.text();
