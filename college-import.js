@@ -835,6 +835,11 @@
   document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
+    if (target.closest('[data-bookmarklet-drag]')) {
+      event.preventDefault();
+      setMessage('Не нажимай эту ссылку здесь. Перетащи её мышкой на панель закладок. В Chrome панель можно показать сочетанием Ctrl + Shift + B.', 'success');
+      return;
+    }
     if (target.closest('[data-copy-college-bookmarklet]')) {
       copyBookmarklet();
       return;
@@ -859,7 +864,13 @@
 
   // script.js загружается раньше этого файла и успевает выполнить init().
   // Повторно отрисовываем экран уже с поддержкой импортированных дат.
+  function configureBookmarkletLink() {
+    const link = get('#collegeBookmarkletLink');
+    if (link) link.href = makeBookmarklet();
+  }
+
   const bootCollegeImporter = async () => {
+    configureBookmarkletLink();
     if (typeof renderAll === 'function') renderAll();
     await importBookmarkletPayload();
   };
