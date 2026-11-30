@@ -225,6 +225,7 @@
 
       const items = [];
       const dates = new Set();
+      const leadingDayItems = [];
       let activeDate = '';
 
       for (let r = lastHeaderRow + 1; r < matrix.length; r += 1) {
@@ -243,8 +244,7 @@
         const details = parseCell(row[subgroupColumn]);
         if (!details.subject) continue;
 
-        items.push({
-          date: activeDate,
+        const item = {
           lessonNumber: number,
           time: timeColumn >= 0 ? cleanTime(cellText(row[timeColumn])) : '',
           subject: details.subject,
@@ -253,10 +253,32 @@
           journalUrl: details.journalUrl,
           group: '',
           subgroup: 1
-        });
+        };
+
+        if (!activeDate) {
+          leadingDayItems.push(item);
+          continue;
+        }
+
+        items.push({ ...item, date: activeDate });
       }
 
-      if (items.length) return { items: items, dates: Array.from(dates).sort() };
+      let inferredDates = [];
+      if (leadingDayItems.length && dates.size) {
+        const firstKnownDate = Array.from(dates).sort()[0];
+        const inferredDate = dateKey(addDays(parseDateKey(firstKnownDate), -1));
+        leadingDayItems.forEach((item) => items.push({ ...item, date: inferredDate }));
+        dates.add(inferredDate);
+        inferredDates = [inferredDate];
+      }
+
+      if (items.length) {
+        return {
+          items: items,
+          dates: Array.from(dates).sort(),
+          inferredDates: inferredDates
+        };
+      }
     }
     return null;
   }
