@@ -3990,3 +3990,183 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   overflow-wrap: anywhere;
   word-break: break-all;
 }
+
+
+/* ---------- понятные шаги импорта расписания ---------- */
+.college-import-panel {
+  gap: 18px;
+  padding: clamp(16px, 2.2vw, 24px);
+}
+.college-import-header h3 {
+  font-size: 19px;
+}
+.college-import-header p:not(.eyebrow) {
+  max-width: 560px;
+  font-size: 12px;
+}
+.college-import-intro {
+  padding: 14px 16px;
+  border: 1px solid rgba(205, 244, 107, 0.18);
+  border-radius: 13px;
+  background: rgba(205, 244, 107, 0.055);
+}
+.college-import-intro strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.college-import-intro p,
+.college-step-content p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.college-import-steps {
+  display: grid;
+  gap: 10px;
+}
+.college-import-step {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.018);
+}
+.college-step-number {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 800;
+}
+.college-step-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+}
+.college-step-content h4 {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 720;
+}
+.college-step-content p strong {
+  color: var(--text-soft);
+}
+.college-step-content small {
+  color: var(--muted-2);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.college-step-content kbd,
+.college-import-manual kbd {
+  padding: 2px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 10px;
+}
+.college-bookmarklet-link {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  max-width: 100%;
+  margin: 3px 0;
+  padding: 11px 14px;
+  border: 1px solid rgba(205, 244, 107, 0.5);
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.35;
+  text-decoration: none;
+  cursor: grab;
+  user-select: none;
+}
+.college-bookmarklet-link:active {
+  cursor: grabbing;
+}
+.college-bookmarklet-link span {
+  font-size: 9px;
+  font-weight: 600;
+  opacity: 0.72;
+}
+.college-open-schedule {
+  margin-top: 2px;
+}
+.college-import-result {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: rgba(0, 0, 0, 0.12);
+}
+.college-import-message {
+  font-size: 12px;
+}
+.college-import-save-actions {
+  justify-content: flex-end;
+}
+.college-import-manual {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.college-import-manual summary {
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.college-import-manual-body {
+  display: grid;
+  gap: 12px;
+  padding-top: 14px;
+}
+.college-import-manual-body > p {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.65;
+}
+.college-import-manual-body > p strong {
+  color: var(--text-soft);
+}
+.college-import-manual .field > span {
+  font-size: 11px;
+}
+@media (max-width: 560px) {
+  .college-import-step {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 9px;
+    padding: 12px;
+  }
+  .college-step-number {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+  .college-step-content h4 {
+    font-size: 13px;
+  }
+  .college-step-content p {
+    font-size: 11px;
+  }
+  .college-bookmarklet-link {
+    width: 100%;
+  }
+  .college-import-save-actions .btn {
+    width: 100%;
+  }
+}
