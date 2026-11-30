@@ -494,42 +494,128 @@
   }
 
   function parsePlainSchedule(source) {
-    const lines = String(source || '').replace(/\r/g, '').split('\n').map((line) => line.trim()).filter(Boolean);
-    const splitCells = (line) => line.split('\t').map((cell) => cell.trim().replace(/^\|+|\|+$/g, '').trim());
-    const headerIndex = lines.findIndex((line) => {
-      const cells = splitCells(line).map((cell) => cell.toLowerCase());
-      return cells.some((cell) => /день|дата/.test(cell)) &&
-        cells.some((cell) => /пара|номер занятия|№/.test(cell));
-    });
-    if (headerIndex < 0) return null;
+    const lines = String(source || '')
+      .replace(/\\r/g, '')
+      .split('\\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
 
-    const headers = splitCells(lines[headerIndex]).map((cell) => cell.toLowerCase());
-    const dayColumn = headers.findIndex((cell) => /день|дата/.test(cell));
-    const pairColumn = headers.findIndex((cell) => /пара|номер занятия|№/.test(cell));
-    const subgroupColumn = headers.findIndex((cell) =>
-      /^(?:1|1-я|1 подгруппа|подгруппа 1|подгр\.?\s*1)$/.test(cell)
+    const splitCells = (line) => {
+      // Буфер обмена браузера обычно отдаёт таблицу с табуляцией.
+      // Также поддерживаем текст, скопированный как Markdown-таблица.
+      if (line.includes('\\t')) return line.split('\\t').map((cell) => cell.trim());
+      if (line.startsWith('|')) {
+        const cells = splitMarkdownRow(line);
+        return cells || [];
+      }
+      return line.split(/ {2,}/).map((cell) => cell.trim());
+    };
+
+    const normalizeHeader = (value) => String(value || '')
+      .toLowerCase()
+      .replace(/ё/g, 'е')
+      .replace(/[.:№#]/g, ' ')
+      .replace(/\\s+/g, ' ')
+      .trim();
+
+    const isDayHeader = (value) => /день|дата|число/.test(normalizeHeader(value));
+    const isPairHeader = (value) => /пара|номер занятия|занятие|урок|^n$/.test(normalizeHeader(value));
+
+    const isFirstSubgroupHeader = (value) => {
+      const label = normalizeHeader(value);
+      return /^(?:1|1 я|первая|i)$/.test(label) ||
+        /^(?:1|1 я|первая)\\s*(?:подгрупп[аы]?|групп[аы]?)$/.test(label) ||
+        /^(?:подгрупп[аы]?|групп[аы]?)\\s*(?:номер\\s*)?1$/.test(label) ||
+        /^1\\s*(?:подгр|гр)$/.test(label);
+    };
+
+    const rows = lines.map(splitCells).filter((cells) => cells.length > 1);
+    if (!rows.length) return null;
+
+    let headerIndex = rows.findIndex((cells) =>
+      cells.some(isDayHeader) && cells.some(isPairHeader)
     );
-    const timeColumn = headers.findIndex((cell) => /время/.test(cell));
-
-    if (dayColumn < 0 || pairColumn < 0 || subgroupColumn < 0) {
-      throw new Error('В заголовках не найдены колонки «День», «Пара» и «1». Скопируй таблицу вместе с заголовками.');
-    }
 
     const year = guessYear(source);
+    let dayColumn = -1;
+    let pairColumn = -1;
+    let subgroupColumn = -1;
+    let timeColumn = -1;
+    let dataStart = 0;
+
+    if (headerIndex >= 0) {
+      const headers = rows[headerIndex].map(normalizeHeader);
+      dayColumn = headers.findIndex(isDayHeader);
+      pairColumn = headers.findIndex(isPairHeader);
+      timeColumn = headers.findIndex((cell) => /время/.test(cell));
+
+      // Некоторые сайты разбивают заголовок «Подгруппа 1 / 2» на две строки:
+      // сначала слово «Подгруппа», затем отдельные ячейки «1» и «2».
+      for (let r = headerIndex; r < Math.min(rows.length, headerIndex + 5); r += 1) {
+        const column = rows[r].findIndex((cell, index) =>
+          index > pairColumn && isFirstSubgroupHeader(cell)
+        );
+        if (column >= 0) {
+          subgroupColumn = column;
+          dataStart = r + 1;
+          break;
+        }
+      }
+
+      if (subgroupColumn < 0) {
+        // В расписании колледжа после номера пары первым идёт столбец
+        // первой подгруппы, следующим — второй. Второй мы не читаем.
+        subgroupColumn = pairColumn + 1;
+        dataStart = headerIndex + 1;
+      }
+    } else {
+      // Если заголовки не попали в буфер обмена, определяем столбцы
+      // по повторяющимся датам и номерам пар.
+      const dateScores = Array(Math.max(...rows.map((row) => row.length))).fill(0);
+      rows.forEach((row) => row.forEach((cell, column) => {
+        if (dateFromText(cell, year)) dateScores[column] += 1;
+      }));
+      dayColumn = dateScores.reduce((best, score, column) =>
+        score > (dateScores[best] || 0) ? column : best, -1
+      );
+      if (dayColumn < 0 || dateScores[dayColumn] < 1) return null;
+
+      let bestPairScore = 0;
+      for (let column = dayColumn + 1; column < dateScores.length; column += 1) {
+        const score = rows.reduce((sum, row) =>
+          sum + (lessonNumberFromText(row[column] || '') ? 1 : 0), 0
+        );
+        if (score > bestPairScore) {
+          bestPairScore = score;
+          pairColumn = column;
+        }
+      }
+      if (pairColumn < 0 || bestPairScore < 1) return null;
+      subgroupColumn = pairColumn + 1;
+      dataStart = 0;
+    }
+
+    if (dayColumn < 0 || pairColumn < 0 || subgroupColumn < 0) return null;
+
     const items = [];
     const dates = new Set();
     let activeDate = '';
 
-    for (let i = headerIndex + 1; i < lines.length; i += 1) {
-      const cells = splitCells(lines[i]);
+    for (let i = dataStart; i < rows.length; i += 1) {
+      const cells = rows[i];
       const foundDate = dateFromText(cells[dayColumn] || '', year);
       if (foundDate) activeDate = foundDate;
       if (!activeDate) continue;
-      dates.add(activeDate);
 
       const number = lessonNumberFromText(cells[pairColumn] || '');
-      if (!number) continue;
-      const details = parseCell(cells[subgroupColumn] || '');
+      if (!number || number < 1 || number > 20) continue;
+
+      // Для обычной скопированной таблицы читаем только первую колонку
+      // после номера пары; данные второй подгруппы остаются нетронутыми.
+      const rawDetails = cells[subgroupColumn] || '';
+      const details = /\\[[^\\]]+\\]\\(https?:\\/\\//i.test(rawDetails)
+        ? parseMarkdownCell(rawDetails)
+        : parseCell(rawDetails);
       if (!details.subject) continue;
 
       items.push({
@@ -543,9 +629,12 @@
         group: '',
         subgroup: 1
       });
+      dates.add(activeDate);
     }
 
-    return items.length ? { items: items, dates: Array.from(dates).sort() } : null;
+    return items.length
+      ? { items, dates: Array.from(dates).sort(), inferredDates: [] }
+      : null;
   }
 
   function parseSource(source) {
