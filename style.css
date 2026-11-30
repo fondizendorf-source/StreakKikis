@@ -2936,6 +2936,10 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   pointer-events: none;
 }
 
+.toast-stack.has-achievement {
+  width: min(460px, calc(100vw - 32px));
+}
+
 .toast {
   display: flex;
   align-items: flex-start;
@@ -2966,6 +2970,30 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   background:
     radial-gradient(160px 80px at 0% 0%, rgba(205, 244, 107, 0.12), transparent 70%),
     rgba(23, 28, 37, 0.98);
+}
+
+.toast-achievement {
+  gap: 15px;
+  padding: 19px 20px;
+  border-radius: 18px;
+}
+
+.toast-achievement .toast-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 25px;
+}
+
+.toast-achievement .toast-copy strong {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.toast-achievement .toast-copy p {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .toast-error {
