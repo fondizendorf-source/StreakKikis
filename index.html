@@ -169,7 +169,49 @@
             <span class="summary-chip"><svg class="icon"><use href="#i-calendar"></use></svg><span id="scheduleSummary">0 пар в неделю</span></span>
             <span class="summary-note"><span class="legend-dot"></span>Сегодняшний день подсвечен</span>
           </div>
-          <div class="week-grid" id="weekGrid"></div>
+                    <div class="college-import-panel">
+            <div class="college-import-header">
+              <div>
+                <p class="eyebrow">Автоматическое расписание</p>
+                <h3>Загрузка с сайта колледжа</h3>
+                <p>Импорт занятий только для первой подгруппы.</p>
+              </div>
+              <span class="college-subgroup-badge">Подгруппа № 1</span>
+            </div>
+
+            <label class="field">
+              <span>Ссылка на страницу расписания</span>
+              <input type="url" id="collegeScheduleUrl" placeholder="http://94.72.18.202:8083/..." autocomplete="url">
+            </label>
+
+            <label class="field">
+              <span>Адрес прокси для загрузки по ссылке <em>(необязательно)</em></span>
+              <input type="url" id="collegeScheduleProxy" placeholder="https://название-твоего-прокси.workers.dev">
+            </label>
+
+            <div class="college-import-actions">
+              <button class="btn btn-secondary" type="button" data-load-college-url>Загрузить по ссылке</button>
+            </div>
+
+            <div class="college-import-divider"><span>или</span></div>
+
+            <label class="field">
+              <span>Скопированная таблица или HTML-код страницы</span>
+              <textarea id="collegeScheduleInput" rows="6" placeholder="Скопируй таблицу расписания вместе с заголовками и вставь сюда..."></textarea>
+            </label>
+
+            <div class="college-import-actions">
+              <button class="btn btn-secondary" type="button" data-preview-college-schedule>Проверить расписание</button>
+              <button class="btn btn-primary" type="button" data-apply-college-schedule disabled>Сохранить расписание</button>
+            </div>
+
+            <p class="college-import-message" id="collegeImportMessage" aria-live="polite">
+              Перед сохранением можно будет проверить найденные пары.
+            </p>
+            <div class="college-import-preview" id="collegeImportPreview" hidden></div>
+          </div>
+
+<div class="week-grid" id="weekGrid"></div>
         </section>
 
         <!-- ДОМАШКА -->
@@ -563,5 +605,6 @@
   </dialog>
 
   <script src="script.js" defer></script>
+  <script src="college-import.js" defer></script>
 </body>
 </html>
