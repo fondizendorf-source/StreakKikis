@@ -736,4 +736,14 @@
       setMessage('Таблица изменена. Нажми «Проверить расписание» ещё раз.');
     }
   });
+
+  // script.js загружается раньше этого файла и успевает выполнить init().
+  // Повторно отрисовываем экран уже с поддержкой импортированных дат.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof renderAll === 'function') renderAll();
+    }, { once: true });
+  } else if (typeof renderAll === 'function') {
+    renderAll();
+  }
 })();
