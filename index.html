@@ -169,51 +169,87 @@
             <span class="summary-chip"><svg class="icon"><use href="#i-calendar"></use></svg><span id="scheduleSummary">0 пар в неделю</span></span>
             <span class="summary-note"><span class="legend-dot"></span>Сегодняшний день подсвечен</span>
           </div>
-                              <div class="college-import-panel">
+                              <div class="college-import-panel" aria-labelledby="collegeImportTitle">
             <div class="college-import-header">
               <div>
-                <p class="eyebrow">Автоматическое расписание</p>
-                <h3>Обновление с сайта колледжа</h3>
-                <p>Без прокси и дополнительных серверов. Работает через закладку в браузере.</p>
+                <p class="eyebrow">Импорт расписания</p>
+                <h3 id="collegeImportTitle">Добавить расписание колледжа</h3>
+                <p>Занятия будут добавлены автоматически только для первой подгруппы.</p>
               </div>
               <span class="college-subgroup-badge">Подгруппа № 1</span>
             </div>
 
-            <div class="college-bookmarklet-help">
-              <strong>Первичная настройка</strong>
-              <p>Скопируй код закладки, сохрани его в закладках браузера, затем открой страницу расписания и нажми эту закладку. CampusStreak вернётся с найденными парами и покажет предпросмотр.</p>
+            <div class="college-import-intro">
+              <strong>Сделай три шага по порядку</strong>
+              <p>Закладку нужно настроить только один раз. В следующий раз достаточно открыть сайт колледжа и нажать её.</p>
             </div>
 
-            <div class="college-import-actions">
-              <button class="btn btn-secondary" type="button" data-copy-college-bookmarklet>
-                Скопировать код закладки
-              </button>
-              <a class="btn btn-ghost" href="http://94.72.18.202:8083/cg95.htm" target="_blank" rel="noopener noreferrer">
-                Открыть расписание колледжа
-              </a>
+            <div class="college-import-steps">
+              <article class="college-import-step">
+                <span class="college-step-number">1</span>
+                <div class="college-step-content">
+                  <h4>Добавь специальную закладку</h4>
+                  <p>В Chrome нажми <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>, чтобы показать панель закладок. Затем <strong>перетащи зелёную ссылку</strong> на эту панель.</p>
+                  <a class="college-bookmarklet-link" id="collegeBookmarkletLink" href="#" draggable="true" data-bookmarklet-drag>
+                    CampusStreak — обновить расписание
+                    <span>Перетащи меня на панель закладок</span>
+                  </a>
+                  <small>Важно: ссылку не нужно нажимать здесь — именно перетащи её мышкой на панель закладок.</small>
+                </div>
+              </article>
+
+              <article class="college-import-step">
+                <span class="college-step-number">2</span>
+                <div class="college-step-content">
+                  <h4>Открой расписание колледжа</h4>
+                  <p>Нажми кнопку ниже. Страница колледжа откроется в новой вкладке.</p>
+                  <a class="btn btn-secondary college-open-schedule" href="http://94.72.18.202:8083/cg95.htm" target="_blank" rel="noopener noreferrer">
+                    Открыть расписание колледжа
+                  </a>
+                </div>
+              </article>
+
+              <article class="college-import-step">
+                <span class="college-step-number">3</span>
+                <div class="college-step-content">
+                  <h4>Нажми сохранённую закладку</h4>
+                  <p>Уже на странице колледжа нажми закладку «CampusStreak — обновить расписание» на панели браузера. Ты автоматически вернёшься сюда, и приложение покажет найденные пары.</p>
+                </div>
+              </article>
             </div>
 
-            <label class="field college-bookmarklet-code">
-              <span>Код закладки <em>появится после нажатия кнопки</em></span>
-              <textarea id="collegeBookmarkletOutput" rows="3" readonly hidden></textarea>
-            </label>
-
-            <div class="college-import-divider"><span>или</span></div>
-
-            <label class="field">
-              <span>Скопированная таблица или HTML-код страницы</span>
-              <textarea id="collegeScheduleInput" rows="6" placeholder="Скопируй таблицу расписания вместе с заголовками и вставь сюда..."></textarea>
-            </label>
-
-            <div class="college-import-actions">
-              <button class="btn btn-secondary" type="button" data-preview-college-schedule>Проверить расписание</button>
-              <button class="btn btn-primary" type="button" data-apply-college-schedule disabled>Сохранить расписание</button>
+            <div class="college-import-result">
+              <p class="college-import-message" id="collegeImportMessage" aria-live="polite">
+                Когда вернёшься после шага 3, здесь появится найденное расписание. Проверь его и нажми «Сохранить расписание».
+              </p>
+              <div class="college-import-preview" id="collegeImportPreview" hidden></div>
+              <div class="college-import-actions college-import-save-actions">
+                <button class="btn btn-primary" type="button" data-apply-college-schedule disabled>Сохранить расписание</button>
+              </div>
             </div>
 
-            <p class="college-import-message" id="collegeImportMessage" aria-live="polite">
-              После запуска закладки здесь появится предварительный просмотр расписания.
-            </p>
-            <div class="college-import-preview" id="collegeImportPreview" hidden></div>
+            <details class="college-import-manual">
+              <summary>Не получается? Другой способ добавления</summary>
+              <div class="college-import-manual-body">
+                <p><strong>Вариант А — создать закладку вручную.</strong> Нажми кнопку ниже, создай обычную закладку на этой странице через <kbd>Ctrl</kbd> + <kbd>D</kbd>, затем открой её редактирование и вставь скопированный код в поле «Адрес».</p>
+                <button class="btn btn-secondary" type="button" data-copy-college-bookmarklet>Скопировать код закладки</button>
+                <label class="field college-bookmarklet-code">
+                  <span>Код закладки <em>появится после нажатия кнопки</em></span>
+                  <textarea id="collegeBookmarkletOutput" rows="3" readonly hidden></textarea>
+                </label>
+
+                <div class="college-import-divider"><span>или</span></div>
+
+                <p><strong>Вариант Б — вставить таблицу вручную.</strong> Скопируй таблицу расписания с сайта колледжа и вставь её в поле ниже. Затем нажми «Проверить».</p>
+                <label class="field">
+                  <span>Скопированная таблица</span>
+                  <textarea id="collegeScheduleInput" rows="6" placeholder="Вставь сюда скопированную таблицу расписания..."></textarea>
+                </label>
+                <div class="college-import-actions">
+                  <button class="btn btn-secondary" type="button" data-preview-college-schedule>Проверить таблицу</button>
+                </div>
+              </div>
+            </details>
           </div>
 
           <div class="week-grid" id="weekGrid"></div>
