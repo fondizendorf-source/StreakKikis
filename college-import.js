@@ -335,20 +335,31 @@
       // Строки продолжения дня: номер пары в первой ячейке,
       // первая подгруппа — во второй; третья ячейка относится ко второй подгруппе.
       const pairNumber = lessonNumberFromText(first);
-      if (pairNumber && /^\s*\**\d{1,2}\**\s*$/.test(first) && activeDate) {
+      if (pairNumber && /^\s*\**\d{1,2}\**\s*$/.test(first)) {
         const details = parseMarkdownCell(second);
         if (details.subject) {
-          items.push({
-            date: activeDate,
+          const entry = {
             lessonNumber: pairNumber,
-            time: '',
             subject: details.subject,
             room: details.room,
             teacher: details.teacher,
-            journalUrl: details.journalUrl,
-            group: '',
-            subgroup: 1
-          });
+            journalUrl: details.journalUrl
+          };
+          if (activeDate) {
+            items.push({
+              date: activeDate,
+              lessonNumber: pairNumber,
+              time: '',
+              subject: details.subject,
+              room: details.room,
+              teacher: details.teacher,
+              journalUrl: details.journalUrl,
+              group: '',
+              subgroup: 1
+            });
+          } else {
+            firstDayRows.push(entry);
+          }
         }
         return;
       }
